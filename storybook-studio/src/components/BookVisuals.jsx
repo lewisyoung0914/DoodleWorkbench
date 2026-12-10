@@ -1,6 +1,5 @@
-import { useMemo } from 'react'
+import { useState } from 'react'
 import { getStyle } from '../data/styles.js'
-import { renderStylePreview } from '../lib/illustration.js'
 import { Icon } from './Icons.jsx'
 
 function ArtPlaceholder({ cover = false, compact = false }) {
@@ -93,11 +92,24 @@ export function PageVisual({ book, page, index, total, language = 'zh', generati
   )
 }
 
+// 画风卡只显示真实 AI 生成的示意图（随插件内置，宿主在 /sprout-storybook/asset/styles/<id> 提供）。
+// 程序化 SVG 不再参与画风页。
 export function StylePreview({ styleId, className = '' }) {
-  const svg = useMemo(() => renderStylePreview(styleId), [styleId])
+  const [failed, setFailed] = useState(false)
   return (
     <div className={`style-preview ${className}`} aria-hidden="true">
-      <div dangerouslySetInnerHTML={{ __html: svg }} />
+      {failed ? (
+        <div className="style-preview-missing">示意图缺失</div>
+      ) : (
+        <img
+          className="style-preview-art"
+          src={`/sprout-storybook/asset/styles/${styleId}`}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(true)}
+        />
+      )}
     </div>
   )
 }

@@ -52,7 +52,7 @@ const html = `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
 <title>小芽绘本工坊</title>
-<script>window.__SPROUT_DSH_API__ = 'http://127.0.0.1:47831'</script>
+<script>window.__SPROUT_DSH_API__ = location.origin + '/sprout-storybook'</script>
 <style>${css.replaceAll('</style', '<\\/style')}</style>
 </head>
 <body>

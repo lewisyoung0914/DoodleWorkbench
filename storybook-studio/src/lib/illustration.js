@@ -1021,29 +1021,6 @@ export function renderIllustration(scene = {}, styleId = 'watercolor', options =
   </svg>`
 }
 
-export function renderStylePreview(styleId, seed = 42) {
-  const previews = {
-    dream: { setting: 'garden', time: 'night', props: ['stars', 'moon'] },
-    shadow: { setting: 'forest', time: 'night', props: ['lantern', 'stars'] },
-    gouache: { setting: 'mountain', time: 'dusk', props: ['lantern'] },
-    ink: { setting: 'mountain', time: 'dusk', props: ['clouds'] },
-    porcelain: { setting: 'garden', time: 'day', props: ['flowers', 'clouds'] },
-    nianhua: { setting: 'home', time: 'day', props: ['lantern', 'flowers'] },
-    pencil: { setting: 'garden', time: 'day', props: ['flowers', 'kite'] },
-    collage: { setting: 'garden', time: 'day', props: ['flowers', 'stream'] },
-  }
-  const preview = previews[styleId] || { setting: 'garden', time: 'day', props: ['flowers', 'kite'] }
-  return renderIllustration(
-    {
-      ...preview,
-      composition: 1,
-      companion: true,
-    },
-    styleId,
-    { seed, heroKind: 'child', companionKind: 'rabbit', alt: '画风预览' },
-  )
-}
-
 export function svgToDataUri(svg) {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
 }

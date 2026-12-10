@@ -1,4 +1,5 @@
 import http from 'node:http'
+import { appendFileSync } from 'node:fs'
 import { callModel, llmCatalog } from './llm.js'
 import { generateImage, imageCapability } from './images.js'
 
@@ -13,9 +14,28 @@ const ALLOWED_ORIGINS = new Set([
   'null',
 ])
 
+/**
+ * 允许的来源：写死的桌面/开发来源，外加任意回环来源。
+ * DSH 的 web 端口不固定（本机是 4145），内嵌 iframe 以 srcdoc + allow-same-origin
+ * 继承父页来源，因此必须按"回环主机"放行，而不是只认固定端口，否则
+ * /api/models 与 /api/chat 会一律 403「不允许的来源」。
+ */
+function originAllowed(origin) {
+  if (ALLOWED_ORIGINS.has(origin)) return true
+  let url
+  try {
+    url = new URL(origin)
+  } catch {
+    return false
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return false
+  const host = url.hostname
+  return host === '127.0.0.1' || host === 'localhost' || host === '[::1]' || host === '::1'
+}
+
 function setCors(req, res) {
   const origin = req.headers.origin
-  if (origin && !ALLOWED_ORIGINS.has(origin)) return false
+  if (origin && !originAllowed(origin)) return false
   if (origin) {
     res.setHeader('access-control-allow-origin', origin)
     res.setHeader('vary', 'Origin')
@@ -52,8 +72,36 @@ function readBody(req, limit = 120 * 1024) {
   })
 }
 
-async function route(ctx, req, res) {
+// 诊断日志：面板在 WebView 里取不到模型时，先看这里有没有请求进来。
+// 有请求 = CORS/来源问题；无请求 = 网络层或被浏览器拦在发出前。
+function debugLog(line) {
+  try {
+    const home = process.env.HOME || '/data/data/com.dsharnessmobile.shell/files/home'
+    const file = `${home}/.dsh/sprout-bridge.log`
+    const stamp = new Date().toISOString()
+    appendFileSync(file, `${stamp} ${line}\n`)
+  } catch {}
+}
+
+/** 去掉挂载前缀后的接口路径：同源挂载用 /sprout-storybook/api，独立端口用空前缀。 */
+function apiPath(req, basePath) {
+  const url = new URL(req.url || '/', 'http://local')
+  let pathname = url.pathname
+  if (basePath && pathname.startsWith(basePath)) {
+    pathname = pathname.slice(basePath.length) || '/'
+  }
+  return pathname
+}
+
+/** 供 DSH webServer 的同源挂载复用同一套接口实现（避免再吃跨端口/跨域的坑）。 */
+export function handleApi(ctx, req, res, basePath = '') {
+  return route(ctx, req, res, basePath)
+}
+
+async function route(ctx, req, res, basePath = '') {
+  debugLog(`REQ ${req.method} ${req.url} origin=${req.headers.origin || '-'} host=${req.headers.host || '-'} ua=${(req.headers['user-agent'] || '-').slice(0, 40)}`)
   if (!setCors(req, res)) {
+    debugLog(`DENY origin=${req.headers.origin || '-'}`)
     json(res, 403, { ok: false, error: '不允许的来源' })
     return
   }
@@ -63,12 +111,12 @@ async function route(ctx, req, res) {
     return
   }
 
-  const url = new URL(req.url || '/', 'http://local')
-  if (url.pathname === '/api/health' && req.method === 'GET') {
+  const pathname = apiPath(req, basePath)
+  if (pathname === '/api/health' && req.method === 'GET') {
     json(res, 200, { ok: true })
     return
   }
-  if (url.pathname === '/api/models' && req.method === 'GET') {
+  if (pathname === '/api/models' && req.method === 'GET') {
     try {
       json(res, 200, await llmCatalog(ctx))
     } catch (error) {
@@ -76,7 +124,7 @@ async function route(ctx, req, res) {
     }
     return
   }
-  if (url.pathname === '/api/image/models' && req.method === 'GET') {
+  if (pathname === '/api/image/models' && req.method === 'GET') {
     try {
       json(res, 200, await imageCapability(ctx))
     } catch (error) {
@@ -84,7 +132,7 @@ async function route(ctx, req, res) {
     }
     return
   }
-  if (url.pathname === '/api/image' && req.method === 'POST') {
+  if (pathname === '/api/image' && req.method === 'POST') {
     try {
       const raw = await readBody(req, 4 * 1024 * 1024)
       const body = JSON.parse(raw || '{}')
@@ -95,7 +143,7 @@ async function route(ctx, req, res) {
     }
     return
   }
-  if (url.pathname === '/api/chat' && req.method === 'POST') {
+  if (pathname === '/api/chat' && req.method === 'POST') {
     try {
       const raw = await readBody(req)
       const body = JSON.parse(raw || '{}')

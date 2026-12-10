@@ -5,7 +5,6 @@ window.__ModuleLoader__.load({
     const h = React.createElement
 
     const NS = 'sprout-storybook'
-    const APP_HTML = __APP_HTML__
     const DICT = {
       zh: {
         'nav.label': '小芽绘本',
@@ -71,6 +70,8 @@ window.__ModuleLoader__.load({
       )
     }
 
+    // 面板用真文档 iframe（同源 /sprout-storybook/），不用 srcDoc：
+    // srcDoc + sandbox 里的网络请求会被宿主 WebView 吞掉，接口一律打不通。
     function Panel({ t }) {
       return h(
         'div',
@@ -78,10 +79,8 @@ window.__ModuleLoader__.load({
         h('style', null, CSS),
         h('iframe', {
           className: 'sprout-frame',
-          srcDoc: APP_HTML,
+          src: '/sprout-storybook/',
           title: t('panel.title'),
-          sandbox:
-            'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads allow-pointer-lock',
           allow: 'fullscreen; clipboard-read; clipboard-write',
           allowFullScreen: true,
           referrerPolicy: 'no-referrer',
