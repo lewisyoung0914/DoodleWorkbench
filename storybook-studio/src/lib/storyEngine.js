@@ -1,4 +1,5 @@
 import { recommendStyle } from '../data/styles.js'
+import { ageProfile, pickAgeStyle, shapePageText } from '../data/ages.js'
 import { normalizeBook } from './wizard.js'
 
 export const IDEA_EXAMPLES = [
@@ -164,7 +165,7 @@ const DEFAULT_ITEMS = {
 const COMPOSITIONS = [0, 1, 2, 3, 1, 0, 2, 1]
 const FLYING_ITEMS = new Set(['umbrella', 'kite', 'boat', 'balloon'])
 
-function hashString(value) {
+export function hashString(value) {
   let hash = 2166136261
   for (let i = 0; i < value.length; i += 1) {
     hash ^= value.charCodeAt(i)
@@ -493,10 +494,11 @@ export function generateStory(input, options = {}) {
   const variant = options.variant || 0
   const random = mulberry32(hashString(`${cleanedIdea}|${age}|${variant}`))
   const ctx = makeContext(cleanedIdea, age, random)
+  const profile = ageProfile(age)
   const themeCopy = THEME_COPY[ctx.theme]
   const title = pick(themeCopy.titles, random)(ctx)
-  const pages = buildPages(ctx)
-  const styleId = recommendStyle(ctx.theme, pages[0]?.scene.time)
+  const pages = buildPages(ctx).map((page) => ({ ...page, text: shapePageText(page.text, profile) }))
+  const styleId = pickAgeStyle(recommendStyle(ctx.theme, pages[0]?.scene.time), profile, hashString(`${cleanedIdea}-${age}-style`))
   const now = new Date().toISOString()
   return normalizeBook({
     id: `book-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,

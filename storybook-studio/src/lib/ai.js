@@ -1,3 +1,4 @@
+import { ageProfile } from '../data/ages.js'
 import { isRemoteAIReady } from './storage.js'
 
 const DSH_API_FALLBACK = 'http://127.0.0.1:47831'
@@ -123,10 +124,11 @@ async function chat(settings, messages, { maxTokens = 2400, temperature = 0.9 } 
 
 export async function enhanceStoryWithAI(book, input, settings) {
   const pageCount = book.pages.length
-  const system = `你是一位为 3-10 岁孩子创作中文图画书的编辑。你的文字温柔、具体、有画面感，不教训人，不出现暴力、死亡、恐怖或成人议题。每页 1-2 句，每句不超过 45 个汉字。只输出 JSON，不要输出 Markdown。`
+  const profile = ageProfile(input.age)
+  const system = `你是一位为 ${profile.label.replace('–', '-')} 孩子创作中文图画书的编辑。${profile.narration}每页最多 ${profile.maxChars} 个汉字、最多 ${profile.maxSentences} 句。文字温柔、具体、有画面感，不教训人，不出现暴力、死亡、恐怖或成人议题。只输出 JSON，不要输出 Markdown。`
   const user = `请把孩子的这个念头扩写成一本 ${pageCount} 页的图画书：
 “${input.idea}”
-孩子年龄：${input.age || '5-7'}。
+孩子年龄：${profile.label}（${profile.id}）。每页不超过 ${profile.maxChars} 个汉字、最多 ${profile.maxSentences} 句；${profile.allowTurn ? '可以安排一次小转折或悬念。' : '不要转折和悬念，用重复的节奏往前推。'}
 主角与设定参考：${book.pages[0]?.scene?.heroKind || '孩子'}，故事气质：${book.themeLabel}。
 要求：
 1. 有一条清楚、温暖的小故事线：日常 → 小麻烦 → 出发 → 遇见 → 想办法 → 温暖解决 → 回家。

@@ -993,3 +993,15 @@ a {
     scroll-behavior: auto !important;
   }
 }
+
+.field-hint {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.age-note {
+  color: var(--muted);
+}

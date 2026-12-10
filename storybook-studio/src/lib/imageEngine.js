@@ -2,6 +2,7 @@ import { dshApiBase } from './ai.js'
 import { getStyle } from '../data/styles.js'
 import { KIND_LABELS } from '../data/wizard.js'
 import { getOption, getScene } from './wizard.js'
+import { ageProfile } from '../data/ages.js'
 
 const SETTING_LABELS = {
   home: '小屋门前',
@@ -103,6 +104,7 @@ export function buildPageImagePrompt(book, page, { cover = false } = {}) {
   return [
     '儿童绘本插画',
     `${book.age || '5-7'}岁`,
+    ageProfile(book.age).artNote,
     style.name,
     character.name || '小主角',
     KIND_LABELS[character.kind] || '小孩',

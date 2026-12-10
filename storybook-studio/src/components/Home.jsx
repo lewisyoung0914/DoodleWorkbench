@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { IDEA_EXAMPLES } from '../lib/storyEngine.js'
+import { ageProfile } from '../data/ages.js'
 import { CoverVisual } from './BookVisuals.jsx'
 import { Icon } from './Icons.jsx'
 
@@ -125,6 +126,9 @@ export function Home({ books, creating, engineLabel, onCreate, onRead, onOpenLib
             </div>
             <div className="idea-footnote">
               <span><Icon name="leaf" size={13} /> {engineLabel}</span>
+              <span className="age-note">
+                {AGE_OPTIONS.find((option) => option.value === age)?.hint} · 每页 ≤{ageProfile(age).maxChars} 字
+              </span>
               <span className={touched && !idea.trim() ? 'error-text' : ''}>
                 {touched && !idea.trim() ? '先写下一句话吧' : 'Ctrl / ⌘ + Enter 开始'}
               </span>

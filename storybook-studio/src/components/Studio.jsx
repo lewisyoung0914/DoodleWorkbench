@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { STYLES, getStyle, recommendStyle } from '../data/styles.js'
+import { ageProfile, pickAgeStyle } from '../data/ages.js'
+import { hashString } from '../lib/storyEngine.js'
 import { reinterpretScene } from '../lib/storyEngine.js'
 import { formatDate } from '../lib/format.js'
 import {
@@ -98,6 +100,9 @@ function IdeaStep({ book, onUpdate, onRegenerate }) {
               <option value="5-7">5–7 岁</option>
               <option value="7-10">7–10 岁</option>
             </select>
+            <small className="field-hint">
+              按 {ageProfile(book.age).label} 写 · 每页 ≤{ageProfile(book.age).maxChars} 字 · {ageProfile(book.age).hint}
+            </small>
           </label>
           <div className="seed-facts">
             <span><strong>{book.pages.length}</strong> 页</span>
@@ -184,7 +189,11 @@ function StoryStep({ book, onUpdate, onNext, onPrev, onRegenerate }) {
 }
 
 function StyleStep({ book, onUpdate, onNext, onPrev }) {
-  const recommended = recommendStyle(book.theme, book.pages[0]?.scene?.time)
+  const recommended = pickAgeStyle(
+    recommendStyle(book.theme, book.pages[0]?.scene?.time),
+    ageProfile(book.age),
+    hashString(`${book.id}-style`),
+  )
   const selected = getStyle(book.styleId)
   return (
     <div className="step-panel">
