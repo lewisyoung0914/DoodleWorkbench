@@ -243,6 +243,7 @@ export function normalizeBook(book) {
   return {
     ...book,
     age,
+    textMode: book.textMode === 'bubble' ? 'bubble' : 'caption',
     heroName: book.heroName || character.name,
     character,
     wizard: {

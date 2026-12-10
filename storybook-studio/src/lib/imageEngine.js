@@ -49,11 +49,15 @@ const PROP_WORDS = {
 
 export const IMAGE_MODEL = 'qwen-image-3.0-pro'
 
-const NEGATIVE_PROMPT = [
+const NEGATIVE_WORDS = [
   '文字', '字母', '水印', '签名', '边框', '分镜格',
   '低分辨率', '模糊', '畸形肢体', '多余手指', '恐怖', '暴力', '成人内容',
   '3D塑料感', '照片写实', '过饱和',
-].join('，')
+]
+
+const NEGATIVE_PROMPT = NEGATIVE_WORDS.join('，')
+// 气泡模式允许画面里出现指定的那一句，其余文字仍然禁止
+const NEGATIVE_PROMPT_BUBBLE = NEGATIVE_WORDS.filter((word) => word !== '文字').join('，')
 
 export async function fetchImageCapability() {
   const controller = new AbortController()
@@ -74,6 +78,20 @@ export async function fetchImageCapability() {
   } finally {
     clearTimeout(timer)
   }
+}
+
+/**
+ * 一页的对话内容：优先用作者填的「对白」，其次取正文引号里的话，
+ * 最后退到第一小句（只收短句，气泡里放不下长句）。
+ */
+export function dialogueOf(page) {
+  const typed = String(page?.dialogue || '').trim()
+  if (typed) return typed.slice(0, 14)
+  const text = String(page?.text || '')
+  const quoted = text.match(/[「“"]([^」”"]{2,14})[」”"]/)
+  if (quoted) return quoted[1]
+  const firstClause = text.split(/[，。！？；：]/)[0].trim()
+  return firstClause.length >= 2 && firstClause.length <= 12 ? firstClause : ''
 }
 
 export function buildPageImagePrompt(book, page, { cover = false } = {}) {
@@ -101,10 +119,12 @@ export function buildPageImagePrompt(book, page, { cover = false } = {}) {
   const companion = character.companionName
     ? [character.companionName, KIND_LABELS[character.companionKind] || '小动物', `标志色${character.companionColor || '暖黄色'}`]
     : []
+  const bubble = !cover && book.textMode === 'bubble' ? dialogueOf(page) : ''
   return [
     '儿童绘本插画',
     `${book.age || '5-7'}岁`,
-    ageProfile(book.age).artNote,
+    ageProfile(book.age).artNote.replace(/。$/, ''),
+    '同一人物（严格）：脸型、发型、体型、服装与配色必须与参考图完全一致，只允许表情、姿势和光线变化，禁止重新设计角色',
     style.name,
     character.name || '小主角',
     KIND_LABELS[character.kind] || '小孩',
@@ -123,16 +143,19 @@ export function buildPageImagePrompt(book, page, { cover = false } = {}) {
     '自然光',
     '不写实',
     '不3D',
+    bubble
+      ? `画面里画一个手绘对话气泡，气泡内用手写体写这一句：“${bubble}”，只出现这几个字，笔画清楚、字号够大，不要写别的文字`
+      : '',
   ].filter(Boolean).join('，')
 }
 
-export async function generateAIImage({ prompt, model = IMAGE_MODEL, seed, referenceImage, signal }) {
+export async function generateAIImage({ prompt, model = IMAGE_MODEL, seed, referenceImage, signal, negativePrompt }) {
   const response = await fetch(`${dshApiBase()}/api/image`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       prompt,
-      negativePrompt: NEGATIVE_PROMPT,
+      negativePrompt: negativePrompt || NEGATIVE_PROMPT,
       model,
       size: '1024x1280',
       ...(referenceImage ? { referenceImage } : {}),
@@ -224,9 +247,11 @@ export async function generateOneIllustration(book, page, { cover = false, model
   const prompt = referenceImage
     ? `${basePrompt}随附的参考图只用来锁定主角的脸型、发型、服装和配色；请重新设计这一页的动作、场景和构图，不要复制参考图的背景。`
     : basePrompt
+  const bubble = !cover && book.textMode === 'bubble'
   const result = await generateAIImage({
     prompt,
     model,
+    negativePrompt: bubble ? NEGATIVE_PROMPT_BUBBLE : NEGATIVE_PROMPT,
     referenceImage,
     seed: Math.abs(Number(cover ? book.coverArtSeed || 7 : page.artSeed || 1)) % 2147483647,
     signal,

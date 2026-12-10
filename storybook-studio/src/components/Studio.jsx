@@ -104,6 +104,21 @@ function IdeaStep({ book, onUpdate, onRegenerate }) {
               按 {ageProfile(book.age).label} 写 · 每页 ≤{ageProfile(book.age).maxChars} 字 · {ageProfile(book.age).hint}
             </small>
           </label>
+          <label className="field compact">
+            <span>文字位置</span>
+            <select
+              value={book.textMode === 'bubble' ? 'bubble' : 'caption'}
+              onChange={(event) => onUpdate({ textMode: event.target.value })}
+            >
+              <option value="caption">画面下方</option>
+              <option value="bubble">画进气泡</option>
+            </select>
+            <small className="field-hint">
+              {book.textMode === 'bubble'
+                ? '每页一句对白画进画面，改完要重画该页才生效'
+                : '叙述文字排在画面下方'}
+            </small>
+          </label>
           <div className="seed-facts">
             <span><strong>{book.pages.length}</strong> 页</span>
             <span><strong>{book.themeLabel}</strong> 故事</span>
@@ -275,6 +290,7 @@ function ArtPanel({
   onGenerate,
   onCancel,
   onOpenSettings,
+  onRedrawCover,
 }) {
   const missing = Math.max(0, total - done)
   const ready = capability?.ready === true
@@ -318,6 +334,11 @@ function ArtPanel({
         </button>
         {busy ? (
           <button type="button" className="btn ghost small" onClick={onCancel}>停止</button>
+        ) : null}
+        {!busy && done > 0 ? (
+          <button type="button" className="btn ghost small" onClick={onRedrawCover}>
+            <Icon name="sparkles" size={14} /> 只重画封面
+          </button>
         ) : null}
       </div>
       {busy && progress ? (
@@ -435,6 +456,33 @@ function StoryboardStep({ book, onUpdate, onNext, onPrev, onOpenSettings, onToas
     }
   }
 
+  async function redrawCover() {
+    if (artBusy) return
+    setArtBusy(true)
+    setArtError('')
+    setArtProgress({ done: 0, total: 1, label: '正在重画封面' })
+    try {
+      const result = await generateOneIllustration(book, book.pages[0], {
+        cover: true,
+        model: artModel,
+        referenceImage: book.artReference || book.coverImage,
+      })
+      onUpdate((current) => ({
+        ...current,
+        coverImage: result.image,
+        coverPrompt: result.prompt,
+        coverModel: result.model,
+        updatedAt: new Date().toISOString(),
+      }))
+      onToast?.({ message: '封面重画好了', tone: 'success' })
+    } catch (error) {
+      setArtError(error.message || '重画封面失败')
+    } finally {
+      setArtBusy(false)
+      setArtProgress(null)
+    }
+  }
+
   async function paintPage(page) {
     if (artBusy || pageBusy) return
     setPageBusy(page.id)
@@ -495,6 +543,7 @@ function StoryboardStep({ book, onUpdate, onNext, onPrev, onOpenSettings, onToas
     setEditing(page.id)
     setDraft({
       text: page.text,
+      dialogue: page.dialogue || '',
       description: page.scene?.description || '',
       setting: page.scene?.setting || 'garden',
       time: page.scene?.time || 'day',
@@ -506,7 +555,7 @@ function StoryboardStep({ book, onUpdate, onNext, onPrev, onOpenSettings, onToas
       if (page.id !== editing) return page
       const base = { ...page.scene, setting: draft.setting, time: draft.time }
       const scene = reinterpretScene(draft.description, base)
-      return { ...page, text: draft.text, scene: { ...scene, description: draft.description } }
+      return { ...page, text: draft.text, dialogue: draft.dialogue || '', scene: { ...scene, description: draft.description } }
     })
     onUpdate({ pages })
     setEditing(null)
@@ -562,6 +611,7 @@ function StoryboardStep({ book, onUpdate, onNext, onPrev, onOpenSettings, onToas
         onGenerate={paintAll}
         onCancel={cancelArt}
         onOpenSettings={onOpenSettings}
+        onRedrawCover={redrawCover}
       />
 
       <div className="storyboard-grid">
@@ -647,6 +697,16 @@ function StoryboardStep({ book, onUpdate, onNext, onPrev, onOpenSettings, onToas
               <label className="field">
                 <span>这一页的文字</span>
                 <textarea value={draft.text} onChange={(event) => setDraft({ ...draft, text: event.target.value })} rows={4} maxLength={240} />
+              </label>
+              <label className="field">
+                <span>画进画面的对白（可留空）</span>
+                <input
+                  value={draft.dialogue}
+                  onChange={(event) => setDraft({ ...draft, dialogue: event.target.value })}
+                  placeholder="例：“月亮，我带你回家。”"
+                  maxLength={14}
+                />
+                <small className="field-hint">气泡模式会把这句用手写体画进画面，建议不超过 12 个字</small>
               </label>
               <div className="field-row">
                 <label className="field">

@@ -84,7 +84,7 @@ export function PageVisual({ book, page, index, total, language = 'zh', generati
         ) : null}
       </div>
       <div className="page-visual-copy">
-        {showChinese ? <p className="page-text-zh">{page.text}</p> : null}
+        {showChinese && !(book.textMode === 'bubble' && page.image) ? <p className="page-text-zh">{page.text}</p> : null}
         {showEnglish ? <p className="page-text-en" lang="en">{page.textEn}</p> : null}
         <span className="page-folio">{index + 1}</span>
       </div>
