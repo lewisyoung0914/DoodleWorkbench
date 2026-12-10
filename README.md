@@ -1,0 +1,98 @@
+# DoodleWorkbench · 小芽绘本工坊
+
+把孩子的一句话，变成一本可以翻阅、可以导出、可以上架的 AI 绘本。
+
+这个仓库包含两个部分：
+
+- `storybook-studio/`：React + Vite 的单页创作台，负责故事、画风、分镜、AI 插画、阅读器和导出。
+- `dsh-sprout-storybook/`：DeepSeek Harness（DSH）插件。它把创作台嵌进 DSH 侧边栏，并提供本地 Host 桥，负责 DSH 模型目录、文字模型调用和百炼文生图。
+
+## 现在能做什么
+
+1. 输入孩子的一个念头，DSH 当前文字模型扩写成 8 页故事；没有模型时自动回退到离线故事引擎。
+2. 从 12 种绘本气质里挑画风，编辑每一页文字、场景、光线和画面描述。
+3. **用真正的 AI 文生图绘制封面 + 8 页插画**，不是预设 SVG。
+   - 默认模型：`qwen-image-3.0-pro`（绘画感、纸张质感）。
+   - 可选：`wan2.7-image`（更清楚的线稿感）。
+   - 先生成一张角色设定图，再以它为参考画每一页，尽量锁定同一张脸、同一套衣服。
+4. 进度、停止、单页重画、只补缺失页；生成结果压缩后保存在本机。
+5. 3D 翻页阅读、朗读、全屏、PDF / 电子书 / JSON 导出、上架与下架。
+
+> 首页的《月亮邮差》封面是内置的 AI 示例图。示例页面的插画需要进入创作台后点“开始画整本书”生成。
+
+## 目录
+
+```text
+.
+├─ storybook-studio/          # Web 创作台
+│  ├─ src/components/         # 首页、创作台、阅读器、设置
+│  ├─ src/lib/imageEngine.js  # 文生图请求、角色参考图、压缩
+│  ├─ src/lib/ai.js           # DSH 文字模型桥
+│  ├─ scripts/build-dsh.mjs   # 生成 DSH 用的单文件 app.html + client.js
+│  └─ docs/superpowers/specs/ # 设计文档
+└─ dsh-sprout-storybook/      # DSH 插件
+   ├─ index.js                # 侧边栏 / 主面板 / Host 路由
+   ├─ host/api.js             # 本地 47831 端口桥（CORS 限定来源）
+   ├─ host/llm.js             # DSH 模型目录与文字调用
+   ├─ host/images.js          # 百炼 Qwen-Image / Wan 文生图
+   └─ app.html                # 由 build-dsh.mjs 生成，勿手改
+```
+
+## 本地运行
+
+```bash
+cd storybook-studio
+pnpm install
+pnpm dev
+```
+
+打开 `http://127.0.0.1:4173/`。
+
+构建与测试：
+
+```bash
+pnpm test
+pnpm build
+node scripts/build-dsh.mjs
+```
+
+`build-dsh.mjs` 会重新生成 `dsh-sprout-storybook/app.html` 与 `client.js`。
+
+## DSH 集成
+
+插件已经在 DSH 中注册为侧边栏入口“小芽绘本”，主面板 key 为 `sprout-storybook`。
+
+安装本地 bundle 后，Host 会启动 `http://127.0.0.1:47831`：
+
+- `GET /api/models`：DSH 当前文字模型目录（和聊天输入框同一套 provider/model）。
+- `POST /api/chat`：用 DSH 当前模型扩写故事。
+- `GET /api/image/models`：可用的百炼图片模型。
+- `POST /api/image`：文生图，支持 `referenceImage` 锁定角色。
+
+浏览器端通过 `window.__SPROUT_DSH_API__` 找到这个桥；嵌入 DSH 时，第一次打开会自动选择 DSH 默认文字模型。
+
+### 图片生成需要什么
+
+- DSH 凭据里要有 `BAILIAN_API_KEY`。
+- 默认使用百炼原生接口：
+  `https://token-plan.cn-beijing.maas.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation`
+  可用环境变量 `SPROUT_IMAGE_BASE_URL` 覆盖。
+- 每本完整书会生成：
+  - 1 张内部角色设定图（不展示，作为参考图）；
+  - 1 张封面；
+  - 8 张内页。
+- **图片生成会按百炼的图片生成计费**。生成前请确认账号额度。
+- 图片在浏览器里裁成 4:5，压缩为约 800×1000 的 JPEG 后存入 localStorage；不会上传到第三方存储。
+
+## 设计原则
+
+- 不再用程序化 SVG 冒充最终插画；SVG 只保留在画风选择页做“风格示意”。
+- 模型列表以 DSH 为准，不在插件里维护一份假的模型清单。
+- 文字和图片都可以重试；失败时保留已经画好的页，不会把整本书清空。
+- 所有密钥留在 DSH / 本机，浏览器端不保存百炼 Key。
+
+## 已知边界
+
+- 角色一致性是“参考图 + 提示词”的尽力锁定，不是训练级 LoRA；极端姿势或换装仍可能漂移。
+- 文生图需要联网和百炼额度；没有 Key 时页面会明确提示，不会回退成假插画。
+- 生成 10 张图通常需要 2–3 分钟，取决于百炼队列。

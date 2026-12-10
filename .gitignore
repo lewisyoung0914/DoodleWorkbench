@@ -1,0 +1,17 @@
+/*
+!/.gitignore
+!/README.md
+!/storybook-studio/
+!/storybook-studio/**
+!/dsh-sprout-storybook/
+!/dsh-sprout-storybook/**
+
+storybook-studio/node_modules/
+storybook-studio/dist/
+storybook-studio/.artifacts/
+storybook-studio/scripts/verify-*.mjs
+storybook-studio/docs/screenshots/
+storybook-studio/.env
+storybook-studio/.env.*
+storybook-studio/*.local
+dsh-sprout-storybook/node_modules/

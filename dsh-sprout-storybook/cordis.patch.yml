@@ -1,0 +1,4 @@
+# dsh-sprout-storybook: Host 静态路由 + 浏览器侧栏入口
+- insert:
+    - id: sprout-storybook
+      name: 'dsh-sprout-storybook'

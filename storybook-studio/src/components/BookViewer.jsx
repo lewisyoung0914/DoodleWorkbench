@@ -1,0 +1,345 @@
+import { useEffect, useRef, useState } from 'react'
+import { getStyle } from '../data/styles.js'
+import { CoverVisual, PageVisual } from './BookVisuals.jsx'
+import { Icon } from './Icons.jsx'
+
+function useMediaQuery(query) {
+  const [matches, setMatches] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(query)
+    const handler = () => setMatches(mq.matches)
+    handler()
+    mq.addEventListener?.('change', handler)
+    return () => mq.removeEventListener?.('change', handler)
+  }, [query])
+  return matches
+}
+
+function BlankPage() {
+  return <div className="page-visual page-blank" />
+}
+
+export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
+  const pages = book?.pages || []
+  const isMobile = useMediaQuery('(max-width: 760px)')
+  const [opened, setOpened] = useState(false)
+  const [anchor, setAnchor] = useState(0)
+  const [ended, setEnded] = useState(false)
+  const [flip, setFlip] = useState(null)
+  const [reading, setReading] = useState(false)
+  const [fullscreen, setFullscreen] = useState(false)
+  const [mobileDir, setMobileDir] = useState('next')
+  const timerRef = useRef(null)
+  const readerRef = useRef(null)
+  const style = getStyle(book?.styleId)
+
+  useEffect(() => {
+    if (!open) return
+    setOpened(false)
+    setAnchor(0)
+    setEnded(false)
+    setFlip(null)
+    setReading(false)
+    setMobileDir('next')
+  }, [open, book?.id])
+
+  useEffect(() => {
+    if (!open) return undefined
+    return () => {
+      window.speechSynthesis?.cancel()
+      clearTimeout(timerRef.current)
+    }
+  }, [open])
+
+  useEffect(() => {
+    const handler = () => setFullscreen(Boolean(document.fullscreenElement))
+    document.addEventListener('fullscreenchange', handler)
+    return () => document.removeEventListener('fullscreenchange', handler)
+  }, [])
+
+  const displayAnchor = isMobile ? anchor : anchor - (anchor % 2)
+  const leftPage = pages[displayAnchor]
+  const rightPage = isMobile ? null : pages[displayAnchor + 1]
+  const spreadCount = Math.ceil(pages.length / 2)
+  const currentSpread = Math.floor(displayAnchor / 2) + 1
+
+  function stopReading() {
+    window.speechSynthesis?.cancel()
+    setReading(false)
+  }
+
+  function go(direction) {
+    if (!opened || flip || timerRef.current) return
+    stopReading()
+    if (isMobile) {
+      setMobileDir(direction > 0 ? 'next' : 'prev')
+      if (direction > 0) {
+        if (ended) return
+        if (anchor < pages.length - 1) setAnchor(anchor + 1)
+        else setEnded(true)
+      } else if (ended) {
+        setEnded(false)
+      } else if (anchor > 0) {
+        setAnchor(anchor - 1)
+      } else {
+        setOpened(false)
+      }
+      return
+    }
+
+    if (direction > 0) {
+      if (ended) return
+      if (anchor + 2 < pages.length) {
+        setFlip({ dir: 'forward', from: anchor })
+        timerRef.current = setTimeout(() => {
+          setAnchor(anchor + 2)
+          setFlip(null)
+          timerRef.current = null
+        }, 720)
+      } else {
+        setEnded(true)
+      }
+    } else if (ended) {
+      setEnded(false)
+    } else if (anchor >= 2) {
+      setFlip({ dir: 'backward', from: anchor })
+      timerRef.current = setTimeout(() => {
+        setAnchor(anchor - 2)
+        setFlip(null)
+        timerRef.current = null
+      }, 720)
+    } else {
+      setOpened(false)
+    }
+  }
+
+  function readAloud() {
+    if (!window.speechSynthesis) {
+      onToast?.({ message: '这个浏览器暂时不支持朗读', tone: 'error' })
+      return
+    }
+    if (reading) {
+      stopReading()
+      return
+    }
+    const text = isMobile
+      ? pages[anchor]?.text
+      : `${pages[displayAnchor]?.text || ''} ${pages[displayAnchor + 1]?.text || ''}`
+    if (!text) return
+    const utterance = new SpeechSynthesisUtterance(text)
+    utterance.lang = 'zh-CN'
+    utterance.rate = 0.86
+    utterance.pitch = 1.03
+    const voices = window.speechSynthesis.getVoices()
+    const voice = voices.find((item) => item.lang?.toLowerCase().startsWith('zh'))
+    if (voice) utterance.voice = voice
+    utterance.onend = () => setReading(false)
+    utterance.onerror = () => setReading(false)
+    window.speechSynthesis.cancel()
+    window.speechSynthesis.speak(utterance)
+    setReading(true)
+  }
+
+  async function toggleFullscreen() {
+    try {
+      if (!document.fullscreenElement) {
+        await readerRef.current?.requestFullscreen?.()
+      } else {
+        await document.exitFullscreen?.()
+      }
+    } catch {
+      onToast?.({ message: '全屏模式暂时不可用', tone: 'error' })
+    }
+  }
+
+  useEffect(() => {
+    if (!open) return undefined
+    const handler = (event) => {
+      if (event.key === 'ArrowRight') {
+        event.preventDefault()
+        go(1)
+      } else if (event.key === 'ArrowLeft') {
+        event.preventDefault()
+        go(-1)
+      } else if (event.key === 'Escape') {
+        if (document.fullscreenElement) return
+        onClose()
+      } else if (event.key === ' ') {
+        event.preventDefault()
+        readAloud()
+      } else if (event.key.toLowerCase() === 'f') {
+        toggleFullscreen()
+      }
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  })
+
+  if (!open || !book) return null
+
+  const nextLeft = pages[anchor + 2]
+  const nextRight = pages[anchor + 3]
+  const prevLeft = pages[anchor - 2]
+  const prevRight = pages[anchor - 1]
+
+  return (
+    <div
+      className={`reader ${fullscreen ? 'is-fullscreen' : ''}`}
+      ref={readerRef}
+      style={{ '--reader-paper': style.paper, '--reader-ink': style.ink, '--reader-accent': style.accent }}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${book.title} 绘本阅读`}
+    >
+      <div className="reader-texture" />
+      <header className="reader-topbar">
+        <div className="reader-topbar-left">
+          <button type="button" className="reader-icon-button" onClick={onClose} aria-label="关闭绘本">
+            <Icon name="close" size={20} />
+          </button>
+          <div className="reader-title-block">
+            <strong>{book.title}</strong>
+            <span>{style.name} · {book.age} 岁</span>
+          </div>
+        </div>
+        <div className="reader-topbar-center">
+          {opened ? (ended ? '封底' : isMobile ? `第 ${anchor + 1} / ${pages.length} 页` : `第 ${currentSpread} / ${spreadCount} 个跨页`) : '封面'}
+        </div>
+        <div className="reader-topbar-right">
+          <button
+            type="button"
+            className={`reader-tool ${reading ? 'active' : ''}`}
+            onClick={readAloud}
+            title={reading ? '停止朗读' : '朗读这一页'}
+          >
+            <Icon name={reading ? 'pause' : 'speaker'} size={18} />
+            <span>{reading ? '停止' : '朗读'}</span>
+          </button>
+          <button type="button" className="reader-tool" onClick={() => onExport?.(book, 'pdf')} title="导出 PDF">
+            <Icon name="print" size={18} />
+            <span>导出</span>
+          </button>
+          <button type="button" className="reader-tool" onClick={toggleFullscreen} title="全屏">
+            <Icon name="fullscreen" size={18} />
+            <span>全屏</span>
+          </button>
+          {onEdit ? (
+            <button type="button" className="reader-tool" onClick={() => { onClose(); onEdit(book) }} title="编辑">
+              <Icon name="edit" size={18} />
+              <span>编辑</span>
+            </button>
+          ) : null}
+        </div>
+      </header>
+
+      <div className="reader-stage">
+        {!opened ? (
+          <div className="reader-cover-wrap">
+            <span className="cover-kicker-top">小芽绘本工坊 · 原创图画书</span>
+            <button type="button" className="reader-cover" onClick={() => { setOpened(true); setAnchor(0); setEnded(false) }}>
+              <CoverVisual book={book} />
+              <span className="cover-sheen" />
+            </button>
+            <button type="button" className="open-book-button" onClick={() => setOpened(true)}>
+              <Icon name="book" size={17} /> 翻开这本书
+            </button>
+            <p className="cover-hint">点击封面，或按 → 开始阅读</p>
+          </div>
+        ) : ended ? (
+          <div className="reader-end">
+            <span className="reader-end-stars">✦ ✧ ✦</span>
+            <span className="reader-end-kicker">THE END</span>
+            <h2>故事读完了</h2>
+            <p>《{book.title}》<br />{book.author ? `文 / ${book.author}` : '文 / 小芽绘本工坊'}</p>
+            <div className="reader-end-actions">
+              <button type="button" className="btn primary" onClick={() => { setEnded(false); setAnchor(0); setOpened(true) }}>
+                <Icon name="refresh" size={16} /> 再读一遍
+              </button>
+              <button type="button" className="btn ghost light" onClick={onClose}>回到书架</button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <button type="button" className="reader-arrow left" onClick={() => go(-1)} aria-label="上一页">
+              <Icon name="chevronLeft" size={24} />
+            </button>
+
+            <div className={`book-stage ${isMobile ? 'mobile' : 'desktop'} ${flip ? 'is-flipping' : ''}`}>
+              <div className="book-object">
+                <div className="book-pages">
+                  <div className={`book-half left ${isMobile ? `mobile-enter-${mobileDir}` : ''}`} key={`left-${anchor}`}>
+                    {flip?.dir === 'backward' && prevLeft ? (
+                      <PageVisual book={book} page={prevLeft} index={anchor - 2} total={pages.length} />
+                    ) : leftPage ? (
+                      <PageVisual book={book} page={leftPage} index={displayAnchor} total={pages.length} />
+                    ) : <BlankPage />}
+                  </div>
+                  {!isMobile ? (
+                    <div className="book-half right">
+                      {flip?.dir === 'forward' && nextRight ? (
+                        <PageVisual book={book} page={nextRight} index={anchor + 3} total={pages.length} />
+                      ) : rightPage ? (
+                        <PageVisual book={book} page={rightPage} index={displayAnchor + 1} total={pages.length} />
+                      ) : <BlankPage />}
+                    </div>
+                  ) : null}
+                  <div className="book-gutter" />
+                </div>
+
+                {flip ? (
+                  <div className={`turn-sheet ${flip.dir}`}>
+                    <div className="turn-face front">
+                      {flip.dir === 'forward' && pages[flip.from + 1] ? (
+                        <PageVisual book={book} page={pages[flip.from + 1]} index={flip.from + 1} total={pages.length} />
+                      ) : null}
+                      {flip.dir === 'backward' && pages[flip.from] ? (
+                        <PageVisual book={book} page={pages[flip.from]} index={flip.from} total={pages.length} />
+                      ) : null}
+                    </div>
+                    <div className="turn-face back">
+                      {flip.dir === 'forward' && nextLeft ? (
+                        <PageVisual book={book} page={nextLeft} index={flip.from + 2} total={pages.length} />
+                      ) : null}
+                      {flip.dir === 'backward' && prevRight ? (
+                        <PageVisual book={book} page={prevRight} index={flip.from - 1} total={pages.length} />
+                      ) : null}
+                    </div>
+                    <div className="turn-shade" />
+                  </div>
+                ) : null}
+              </div>
+              <span className="book-shadow" />
+            </div>
+
+            <button type="button" className="reader-arrow right" onClick={() => go(1)} aria-label="下一页">
+              <Icon name="chevronRight" size={24} />
+            </button>
+          </>
+        )}
+      </div>
+
+      {opened && !ended ? (
+        <footer className="reader-footer">
+          <div className="reader-progress">
+            <div className="reader-progress-track">
+              <span style={{ width: `${((displayAnchor + (isMobile ? 1 : 2)) / pages.length) * 100}%` }} />
+            </div>
+            <span>{isMobile ? `${anchor + 1} / ${pages.length}` : `${displayAnchor + 1}–${Math.min(displayAnchor + 2, pages.length)} / ${pages.length}`}</span>
+          </div>
+          <div className="reader-controls">
+            <button type="button" className="reader-page-button" onClick={() => go(-1)}>
+              <Icon name="chevronLeft" size={18} /> 上一页
+            </button>
+            <button type="button" className="reader-page-button" onClick={() => go(1)}>
+              下一页 <Icon name="chevronRight" size={18} />
+            </button>
+          </div>
+          <span className="reader-keyhint">← → 翻页 · 空格朗读 · F 全屏</span>
+        </footer>
+      ) : null}
+
+      <div className="reader-corner-star star-one">✦</div>
+      <div className="reader-corner-star star-two">✧</div>
+    </div>
+  )
+}
