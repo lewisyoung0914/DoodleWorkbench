@@ -375,6 +375,16 @@
   transition: opacity 260ms ease, transform 320ms cubic-bezier(0.2, 0.75, 0.2, 1);
 }
 
+.corner-flap-shadow {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  background: rgba(31, 20, 7, 0.46);
+  filter: blur(13px);
+  transform: translate(13px, 14px);
+  pointer-events: none;
+}
+
 .corner-page {
   position: absolute;
   inset: 0;
@@ -391,24 +401,53 @@
 .corner-flap {
   --tip-x: 50%;
   --tip-y: 50%;
+  --shade-angle: 135deg;
   position: absolute;
   z-index: 3;
   inset: 0;
   background:
     radial-gradient(circle at var(--tip-x) var(--tip-y), rgba(255, 255, 255, 0.62), transparent 40%),
     linear-gradient(135deg, #fffaf0 0%, #f0dfc3 48%, #d7bc94 100%);
-  filter: drop-shadow(-11px -10px 16px rgba(46, 32, 15, 0.42));
+  filter: drop-shadow(-12px -12px 18px rgba(46, 32, 15, 0.48));
 }
 
 .corner-flap::after {
   content: '';
   position: absolute;
   inset: 0;
+  background:
+    radial-gradient(circle at var(--tip-x) var(--tip-y), rgba(255, 255, 255, 0.34), transparent 48%),
+    linear-gradient(
+      var(--shade-angle),
+      rgba(38, 23, 7, 0.34) 0%,
+      rgba(38, 23, 7, 0.08) 25%,
+      transparent 52%,
+      rgba(255, 255, 255, 0.16) 82%,
+      rgba(255, 255, 255, 0.02) 100%
+    );
+}
+
+.corner-flap-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  opacity: 0.95;
+  filter: saturate(0.88) brightness(1.02);
+  transform: translate(30%, 30%) scale(1.24) perspective(720px) rotateX(5deg) rotateY(-7deg);
+  transform-origin: 70% 70%;
+}
+
+.corner-flap-veil {
+  position: absolute;
+  inset: 0;
   background: linear-gradient(
     135deg,
-    transparent 28%,
-    rgba(88, 62, 28, 0.03) 48%,
-    rgba(88, 62, 28, 0.12) 100%
+    rgba(255, 250, 238, 0.28) 0%,
+    rgba(255, 250, 238, 0.06) 50%,
+    rgba(108, 79, 43, 0.08) 100%
   );
 }
 
@@ -416,8 +455,15 @@
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.03) 36%, rgba(92, 63, 28, 0.2) 100%),
-    repeating-linear-gradient(115deg, transparent 0 4px, rgba(110, 80, 40, 0.06) 4px 5px);
+    linear-gradient(
+      var(--shade-angle),
+      rgba(45, 28, 10, 0.24) 0%,
+      rgba(45, 28, 10, 0.02) 34%,
+      rgba(255, 255, 255, 0.2) 66%,
+      rgba(255, 255, 255, 0) 100%
+    ),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.01) 36%, rgba(92, 63, 28, 0.08) 100%),
+    repeating-linear-gradient(115deg, transparent 0 4px, rgba(110, 80, 40, 0.05) 4px 5px);
 }
 
 .corner-gap-shadow {
@@ -451,6 +497,12 @@
   stroke-width: 2.5;
   filter: drop-shadow(0 1px 1px rgba(255, 255, 255, 0.5));
   vector-effect: non-scaling-stroke;
+}
+
+.corner-crease-svg line.corner-crease-glow {
+  stroke: rgba(39, 24, 8, 0.3);
+  stroke-width: 26;
+  filter: blur(9px);
 }
 
 .corner-crease-svg line.corner-free-edge {

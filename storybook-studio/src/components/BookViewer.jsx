@@ -31,7 +31,7 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
   const [mobileDir, setMobileDir] = useState('next')
   const timerRef = useRef(null)
   const readerRef = useRef(null)
-  const dragRef = useRef({ active: false, startX: 0, startY: 0, dx: 0, dy: 0, width: 1, height: 1, stageLeft: 0, stageTop: 0, corner: null, pointerId: null, moved: false })
+  const dragRef = useRef({ active: false, startX: 0, startY: 0, dx: 0, dy: 0, width: 1, height: 1, corner: null, pointerId: null, moved: false })
   const dragTurnRef = useRef(null)
   const suppressClickRef = useRef(false)
   const [dragging, setDragging] = useState(false)
@@ -133,55 +133,77 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
     const qX = Math.max(0, Math.min(pageWidth, qx))
     const qY = Math.max(0, Math.min(pageHeight, qy))
 
-    if (dir === 'forward') {
-      const dx = qX - pageWidth
-      const dy = qY - pageHeight
-      if (dx > -4 || dy > -4) return null
-      const xBottom = pageWidth + dx / 2 + (dy * dy) / (2 * dx)
-      const yRight = pageHeight + dy / 2 + (dx * dx) / (2 * dy)
-      const xB = Math.max(0, Math.min(pageWidth, xBottom))
-      const yR = Math.max(0, Math.min(pageHeight, yRight))
-      const depth = Math.max(pageWidth - xB, pageHeight - yR)
-      if (!Number.isFinite(depth) || depth < 3) return null
-      return {
-        mode: 'corner',
-        dir,
-        pageWidth,
-        pageHeight,
-        qx: qX,
-        qy: qY,
-        xB,
-        yR,
-        progress: Math.min(1, depth / (Math.min(pageWidth, pageHeight) * 0.62)),
-        settling: false,
+    function measure(forward, t) {
+      if (forward) {
+        const dx = (qX - pageWidth) * t
+        const dy = (qY - pageHeight) * t
+        if (dx > -4 || dy > -4) return null
+        return {
+          dx,
+          dy,
+          xB: pageWidth + dx / 2 + (dy * dy) / (2 * dx),
+          yEdge: pageHeight + dy / 2 + (dx * dx) / (2 * dy),
+          qx: pageWidth + dx,
+          qy: pageHeight + dy,
+        }
       }
-    }
-
-    if (dir === 'backward') {
-      const dx = qX
-      const dy = qY - pageHeight
+      const dx = qX * t
+      const dy = (qY - pageHeight) * t
       if (dx < 4 || dy > -4) return null
-      const xBottom = dx / 2 + (dy * dy) / (2 * dx)
-      const yLeft = pageHeight + dy / 2 + (dx * dx) / (2 * dy)
-      const xB = Math.max(0, Math.min(pageWidth, xBottom))
-      const yL = Math.max(0, Math.min(pageHeight, yLeft))
-      const depth = Math.max(xB, pageHeight - yL)
-      if (!Number.isFinite(depth) || depth < 3) return null
       return {
-        mode: 'corner',
-        dir,
-        pageWidth,
-        pageHeight,
-        qx: qX,
-        qy: qY,
-        xB,
-        yL,
-        progress: Math.min(1, depth / (Math.min(pageWidth, pageHeight) * 0.62)),
-        settling: false,
+        dx,
+        dy,
+        xB: dx / 2 + (dy * dy) / (2 * dx),
+        yEdge: pageHeight + dy / 2 + (dx * dx) / (2 * dy),
+        qx: dx,
+        qy: pageHeight + dy,
       }
     }
 
-    return null
+    const forward = dir === 'forward'
+    let t = 1
+    let m = measure(forward, t)
+    if (!m) return null
+    // 折线一旦跑出纸边，继续拖只会把纸角压成锐角。
+    // 把折点收回到纸边范围内，保证折过去的角始终是原来的 90°。
+    if (m.xB < 0 || m.xB > pageWidth || m.yEdge < 0 || m.yEdge > pageHeight) {
+      let lo = 0
+      let hi = 1
+      for (let i = 0; i < 24; i += 1) {
+        const mid = (lo + hi) / 2
+        const candidate = measure(forward, mid)
+        const valid = candidate
+          && candidate.xB >= 0
+          && candidate.xB <= pageWidth
+          && candidate.yEdge >= 0
+          && candidate.yEdge <= pageHeight
+        if (valid) lo = mid
+        else hi = mid
+      }
+      t = lo
+      m = measure(forward, t)
+      if (!m) return null
+    }
+
+    const xB = m.xB
+    const yEdge = m.yEdge
+    const depth = forward
+      ? Math.max(pageWidth - xB, pageHeight - yEdge)
+      : Math.max(xB, pageHeight - yEdge)
+    if (!Number.isFinite(depth) || depth < 3) return null
+
+    return {
+      mode: 'corner',
+      dir,
+      pageWidth,
+      pageHeight,
+      qx: m.qx,
+      qy: m.qy,
+      xB,
+      ...(forward ? { yR: yEdge } : { yL: yEdge }),
+      progress: Math.min(1, depth / (Math.min(pageWidth, pageHeight) * 0.62)),
+      settling: false,
+    }
   }
 
   function handlePointerDown(event) {
@@ -215,8 +237,6 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
       dy: 0,
       width,
       height,
-      stageLeft: rect.left,
-      stageTop: rect.top,
       corner,
       pointerId: event.pointerId,
       moved: false,
@@ -244,9 +264,11 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
 
     if (drag.corner) {
       const pageWidth = isMobile ? drag.width : drag.width / 2
-      const localX = event.clientX - drag.stageLeft - (drag.corner === 'forward' && !isMobile ? pageWidth : 0)
-      const localY = event.clientY - drag.stageTop
-      const fold = buildCornerFold(drag.corner, pageWidth, drag.height, localX, localY)
+      // 抓住的是纸角：纸角按手指的位移移动，不能一按下就跳到手指位置。
+      const cornerX = drag.corner === 'forward' ? pageWidth : 0
+      const qx = cornerX + (event.clientX - drag.startX)
+      const qy = drag.height + (event.clientY - drag.startY)
+      const fold = buildCornerFold(drag.corner, pageWidth, drag.height, qx, qy)
       if (fold) updateDragTurn(fold)
       else if (dragTurnRef.current) updateDragTurn(null)
       return
@@ -408,6 +430,12 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
     ? (cornerFold.dir === 'forward' ? anchor + 1 : anchor)
     : null
   const cornerPage = cornerPageIndex == null ? null : pages[cornerPageIndex]
+  const cornerBackIndex = cornerFold
+    ? (cornerFold.dir === 'forward'
+        ? anchor + (isMobile ? 1 : 2)
+        : anchor - 1)
+    : -1
+  const cornerBackPage = cornerBackIndex >= 0 ? pages[cornerBackIndex] : null
 
   const cornerClip = cornerFold
     ? (cornerFold.dir === 'forward'
@@ -424,6 +452,14 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
         ? `polygon(${cornerFold.pageWidth}px ${cornerFold.pageHeight}px, ${cornerFold.xB}px ${cornerFold.pageHeight}px, ${cornerFold.pageWidth}px ${cornerFold.yR}px)`
         : `polygon(0px ${cornerFold.pageHeight}px, ${cornerFold.xB}px ${cornerFold.pageHeight}px, 0px ${cornerFold.yL}px)`)
     : 'none'
+  const cornerShadeAngle = cornerFold
+    ? (
+        Math.atan2(
+          (cornerFold.dir === 'forward' ? cornerFold.yR : cornerFold.yL) - cornerFold.pageHeight,
+          (cornerFold.dir === 'forward' ? cornerFold.pageWidth : 0) - cornerFold.xB,
+        ) * 180 / Math.PI + 90
+      )
+    : 90
 
   return (
     <div
@@ -558,6 +594,7 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
                     className={`corner-peel ${cornerFold.dir} ${cornerFold.settling ? 'settling' : 'live'}`}
                     aria-hidden="true"
                   >
+                    <div className="corner-flap-shadow" style={{ clipPath: cornerFlapClip }} />
                     <div className="corner-page" style={{ clipPath: cornerClip }}>
                       {cornerPage ? (
                         <PageVisual
@@ -574,6 +611,13 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
                       viewBox={`0 0 ${cornerFold.pageWidth} ${cornerFold.pageHeight}`}
                       preserveAspectRatio="none"
                     >
+                      <line
+                        className="corner-crease-glow"
+                        x1={cornerFold.xB}
+                        y1={cornerFold.pageHeight}
+                        x2={cornerFold.dir === 'forward' ? cornerFold.pageWidth : 0}
+                        y2={cornerFold.dir === 'forward' ? cornerFold.yR : cornerFold.yL}
+                      />
                       <line
                         x1={cornerFold.xB}
                         y1={cornerFold.pageHeight}
@@ -601,8 +645,18 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
                         clipPath: cornerFlapClip,
                         '--tip-x': `${cornerFold.qx}px`,
                         '--tip-y': `${cornerFold.qy}px`,
+                        '--shade-angle': `${cornerShadeAngle}deg`,
                       }}
                     >
+                      {cornerBackPage?.image ? (
+                        <img
+                          className="corner-flap-image"
+                          src={cornerBackPage.image}
+                          alt=""
+                          draggable="false"
+                        />
+                      ) : null}
+                      <span className="corner-flap-veil" />
                       <span className="corner-flap-shine" />
                     </div>
                   </div>
