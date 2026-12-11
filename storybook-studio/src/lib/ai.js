@@ -1,5 +1,6 @@
 import { ageProfile } from '../data/ages.js'
 import { isRemoteAIReady } from './storage.js'
+import { reinterpretScene } from './storyEngine.js'
 
 const DSH_API_FALLBACK = 'http://127.0.0.1:47831'
 
@@ -126,6 +127,7 @@ export function cleanVisual(value) {
   return String(value || '')
     .replace(/[“”"「」『』]/g, '')
     .replace(/[\r\n]+/g, '，')
+    .replace(/[。；;]/g, '，')
     .replace(/\s+/g, ' ')
     .replace(/，{2,}/g, '，')
     .replace(/^，|，$/g, '')
@@ -140,7 +142,10 @@ export function normalizeAIPages(book, parsedPages) {
     const visual = typeof candidate === 'object' ? cleanVisual(candidate?.visual) : ''
     const next = { ...page }
     if (text && String(text).trim()) next.text = String(text).trim().slice(0, 220)
-    if (visual) next.visual = visual
+    if (visual) {
+      next.visual = visual
+      next.scene = reinterpretScene(visual, page.scene || {})
+    }
     return next
   })
 }

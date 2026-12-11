@@ -1149,6 +1149,27 @@
   min-height: 38px;
 }
 
+.board-caption > p.board-visual {
+  min-height: 0;
+  margin-top: 5px;
+  font-family: var(--font-ui);
+  font-size: 9.5px;
+  line-height: 1.55;
+  color: var(--ink-faint);
+  -webkit-line-clamp: 2;
+}
+
+.board-visual span {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--moss) 9%, transparent);
+  color: var(--moss-deep);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+}
+
 .board-tools {
   display: flex;
   align-items: center;

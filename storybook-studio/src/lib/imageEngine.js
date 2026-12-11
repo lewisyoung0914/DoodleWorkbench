@@ -98,6 +98,7 @@ export function cleanVisual(value) {
   return String(value || '')
     .replace(/[“”"「」『』]/g, '')
     .replace(/[\r\n]+/g, '，')
+    .replace(/[。；;]/g, '，')
     .replace(/\s+/g, ' ')
     .replace(/，{2,}/g, '，')
     .replace(/^，|，$/g, '')
@@ -157,6 +158,7 @@ export function buildPageImagePrompt(book, page, { cover = false } = {}) {
   const companion = character.companionName
     ? [character.companionName, KIND_LABELS[character.companionKind] || '小动物', `标志色${character.companionColor || '暖黄色'}`]
     : []
+  const hasVisual = Boolean(cleanVisual(page.visual))
   const visualText = buildPageVisual(book, page)
   const bubble = !cover && book.textMode === 'bubble' ? dialogueOf(page) : ''
   return [
@@ -172,8 +174,7 @@ export function buildPageImagePrompt(book, page, { cover = false } = {}) {
     `主色${character.color || '暖色'}`,
     ...companion,
     visualText,
-    settingText,
-    ...propWords,
+    ...(hasVisual ? [] : [settingText, ...propWords]),
     emotion.label,
     color.label,
     composition,

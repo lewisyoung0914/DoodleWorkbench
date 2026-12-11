@@ -16,7 +16,14 @@ describe('AI visual direction', () => {
     expect(pages[0].visual).toBeUndefined()
   })
 
-  it('cleans newlines and quotes from visual', () => {
-    expect(cleanVisual('“中景，\n小满托腮”')).toBe('中景，小满托腮')
+  it('cleans newlines, quotes and trailing full stops from visual', () => {
+    expect(cleanVisual('“中景，\n小满托腮。”')).toBe('中景，小满托腮')
+  })
+
+  it('updates scene metadata from the AI visual', () => {
+    const book = { pages: [{ id: 'p1', scene: { setting: 'home', time: 'day' } }] }
+    const pages = normalizeAIPages(book, [{ visual: '远景，山顶，清晨，薄雾' }])
+    expect(pages[0].scene.setting).toBe('mountain')
+    expect(pages[0].scene.time).toBe('day')
   })
 })

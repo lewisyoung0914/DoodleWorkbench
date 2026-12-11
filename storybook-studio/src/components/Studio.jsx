@@ -544,7 +544,7 @@ function StoryboardStep({ book, onUpdate, onNext, onPrev, onOpenSettings, onToas
     setDraft({
       text: page.text,
       dialogue: page.dialogue || '',
-      description: page.scene?.description || '',
+      description: page.visual || page.scene?.description || '',
       setting: page.scene?.setting || 'garden',
       time: page.scene?.time || 'day',
     })
@@ -554,8 +554,15 @@ function StoryboardStep({ book, onUpdate, onNext, onPrev, onOpenSettings, onToas
     const pages = book.pages.map((page) => {
       if (page.id !== editing) return page
       const base = { ...page.scene, setting: draft.setting, time: draft.time }
-      const scene = reinterpretScene(draft.description, base)
-      return { ...page, text: draft.text, dialogue: draft.dialogue || '', scene: { ...scene, description: draft.description } }
+      const visual = draft.description.trim()
+      const scene = reinterpretScene(visual, base)
+      return {
+        ...page,
+        text: draft.text,
+        dialogue: draft.dialogue || '',
+        visual,
+        scene: { ...scene, description: visual },
+      }
     })
     onUpdate({ pages })
     setEditing(null)
@@ -641,6 +648,11 @@ function StoryboardStep({ book, onUpdate, onNext, onPrev, onOpenSettings, onToas
             </div>
             <div className="board-caption">
               <p>{page.text}</p>
+              {page.visual || page.scene?.description ? (
+                <p className="board-visual" title={page.visual || page.scene?.description}>
+                  <span>画面</span>{page.visual || page.scene?.description}
+                </p>
+              ) : null}
               <div className="board-tools">
                 <button type="button" onClick={() => move(index, -1)} disabled={index === 0} aria-label="往前移"><Icon name="up" size={14} /></button>
                 <button type="button" onClick={() => move(index, 1)} disabled={index === book.pages.length - 1} aria-label="往后移"><Icon name="down" size={14} /></button>
@@ -723,13 +735,14 @@ function StoryboardStep({ book, onUpdate, onNext, onPrev, onOpenSettings, onToas
                 </label>
               </div>
               <label className="field">
-                <span>画面描述 <small>改这里，插画会跟着变</small></span>
+                <span>画面描述（给 AI 看） <small>改这里，插画会跟着变</small></span>
                 <textarea
                   value={draft.description}
                   onChange={(event) => setDraft({ ...draft, description: event.target.value })}
                   rows={5}
-                  placeholder="例如：夜晚的花园里，小满提着灯笼，小猫跟在旁边，远处有一轮月亮。"
+                  placeholder="例如：近景，小满蹲在窗边，双手托腮，眼睛睁大，阿团趴在脚边，月光从左侧照进来"
                 />
+                <small className="field-hint">写动作、表情、视线、同伴、道具和光线；用逗号分隔，不要写故事句子</small>
               </label>
             </div>
           </div>
