@@ -31,6 +31,10 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
   const [mobileDir, setMobileDir] = useState('next')
   const timerRef = useRef(null)
   const readerRef = useRef(null)
+  const dragRef = useRef({ active: false, startX: 0, startY: 0, dx: 0, dy: 0, pointerId: null, moved: false })
+  const suppressClickRef = useRef(false)
+  const [dragX, setDragX] = useState(0)
+  const [dragging, setDragging] = useState(false)
   const style = getStyle(book?.styleId)
 
   useEffect(() => {
@@ -41,6 +45,10 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
     setFlip(null)
     setReading(false)
     setMobileDir('next')
+    setDragX(0)
+    setDragging(false)
+    dragRef.current.active = false
+    suppressClickRef.current = false
   }, [open, book?.id])
 
   useEffect(() => {
@@ -111,6 +119,77 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
     } else {
       setOpened(false)
     }
+  }
+
+  function handlePointerDown(event) {
+    if (!opened || ended || flip || timerRef.current) return
+    if (event.pointerType === 'mouse' && event.button !== 0) return
+    if (event.target.closest?.('button, a, input, textarea, select')) return
+    dragRef.current = {
+      active: true,
+      startX: event.clientX,
+      startY: event.clientY,
+      dx: 0,
+      dy: 0,
+      pointerId: event.pointerId,
+      moved: false,
+    }
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId)
+    } catch {
+      // 某些 WebView 不支持 pointer capture，不影响点击翻页。
+    }
+  }
+
+  function handlePointerMove(event) {
+    const drag = dragRef.current
+    if (!drag.active || drag.pointerId !== event.pointerId) return
+    const dx = event.clientX - drag.startX
+    const dy = event.clientY - drag.startY
+    if (!drag.moved && Math.hypot(dx, dy) > 6) {
+      drag.moved = true
+      setDragging(true)
+    }
+    if (!drag.moved || Math.abs(dx) <= Math.abs(dy)) return
+    if (event.cancelable) event.preventDefault()
+    drag.dx = dx
+    drag.dy = dy
+    setDragX(Math.max(-120, Math.min(120, dx)))
+  }
+
+  function finishDrag(event, cancelled = false) {
+    const drag = dragRef.current
+    if (!drag.active) return
+    const { moved, dx, dy } = drag
+    drag.active = false
+    setDragging(false)
+    setDragX(0)
+    try {
+      event.currentTarget.releasePointerCapture?.(event.pointerId)
+    } catch {
+      // no-op
+    }
+    if (moved) {
+      suppressClickRef.current = true
+      setTimeout(() => {
+        suppressClickRef.current = false
+      }, 280)
+    }
+    if (!cancelled && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.1) {
+      go(dx < 0 ? 1 : -1)
+    }
+  }
+
+  function handleStageClick(event) {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false
+      return
+    }
+    if (!opened || ended || flip || timerRef.current) return
+    if (event.target.closest?.('button, a')) return
+    const rect = event.currentTarget.getBoundingClientRect()
+    const ratio = (event.clientX - rect.left) / rect.width
+    go(ratio < (isMobile ? 0.25 : 0.5) ? -1 : 1)
   }
 
   function readAloud() {
@@ -264,10 +343,22 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
               <Icon name="chevronLeft" size={24} />
             </button>
 
-            <div className={`book-stage ${isMobile ? 'mobile' : 'desktop'} ${flip ? 'is-flipping' : ''}`}>
+            <div
+              className={`book-stage ${isMobile ? 'mobile' : 'desktop'} ${flip ? 'is-flipping' : ''} ${dragging ? 'is-dragging' : ''}`}
+              style={{ '--drag-px': dragX }}
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={(event) => finishDrag(event)}
+              onPointerCancel={(event) => finishDrag(event, true)}
+              onClick={handleStageClick}
+            >
               <div className="book-object">
                 <div className="book-pages">
-                  <div className={`book-half left ${isMobile ? `mobile-enter-${mobileDir}` : ''}`} key={`left-${anchor}`}>
+                  <div
+                    className={`book-half left ${isMobile ? `mobile-enter-${mobileDir}` : ''}`}
+                    key={`left-${anchor}`}
+                    title={isMobile ? '点击翻到下一页' : '点击翻到上一页'}
+                  >
                     {flip?.dir === 'backward' && prevLeft ? (
                       <PageVisual book={book} page={prevLeft} index={anchor - 2} total={pages.length} />
                     ) : leftPage ? (
@@ -275,7 +366,10 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
                     ) : <BlankPage />}
                   </div>
                   {!isMobile ? (
-                    <div className="book-half right">
+                    <div
+                      className="book-half right"
+                      title="点击翻到下一页"
+                    >
                       {flip?.dir === 'forward' && nextRight ? (
                         <PageVisual book={book} page={nextRight} index={anchor + 3} total={pages.length} />
                       ) : rightPage ? (
@@ -334,7 +428,7 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
               下一页 <Icon name="chevronRight" size={18} />
             </button>
           </div>
-          <span className="reader-keyhint">← → 翻页 · 空格朗读 · F 全屏</span>
+          <span className="reader-keyhint">点击 / 拖动翻页 · ← → · 空格朗读</span>
         </footer>
       ) : null}
 
