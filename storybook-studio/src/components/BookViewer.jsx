@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { getStyle } from '../data/styles.js'
 import { CoverVisual, PageVisual } from './BookVisuals.jsx'
 import { Icon } from './Icons.jsx'
+import TurnBook from './TurnBook.jsx'
 
 function useMediaQuery(query) {
   const [matches, setMatches] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches)
@@ -28,6 +29,7 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
   const [flip, setFlip] = useState(null)
   const [reading, setReading] = useState(false)
   const [fullscreen, setFullscreen] = useState(false)
+  const turnRef = useRef(null)
   const [mobileDir, setMobileDir] = useState('next')
   const timerRef = useRef(null)
   const readerRef = useRef(null)
@@ -81,46 +83,21 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
   function go(direction) {
     if (!opened || flip || timerRef.current) return
     stopReading()
-    if (isMobile) {
-      setMobileDir(direction > 0 ? 'next' : 'prev')
-      if (direction > 0) {
-        if (ended) return
-        if (anchor < pages.length - 1) setAnchor(anchor + 1)
-        else setEnded(true)
-      } else if (ended) {
-        setEnded(false)
-      } else if (anchor > 0) {
-        setAnchor(anchor - 1)
-      } else {
-        setOpened(false)
-      }
-      return
-    }
-
     if (direction > 0) {
-      if (ended) return
-      if (anchor + 2 < pages.length) {
-        setFlip({ dir: 'forward', from: anchor })
-        timerRef.current = setTimeout(() => {
-          setAnchor(anchor + 2)
-          setFlip(null)
-          timerRef.current = null
-        }, 720)
-      } else {
+      if (isMobile ? anchor >= pages.length - 1 : anchor + 2 >= pages.length) {
         setEnded(true)
+        return
       }
-    } else if (ended) {
-      setEnded(false)
-    } else if (anchor >= 2) {
-      setFlip({ dir: 'backward', from: anchor })
-      timerRef.current = setTimeout(() => {
-        setAnchor(anchor - 2)
-        setFlip(null)
-        timerRef.current = null
-      }, 720)
-    } else {
+      turnRef.current?.next()
+    } else if (isMobile ? anchor <= 0 : anchor < 2) {
       setOpened(false)
+    } else {
+      turnRef.current?.prev()
     }
+  }
+
+  function handleTurned(nextAnchor) {
+    setAnchor(Math.max(0, Math.min(nextAnchor, pages.length - 1)))
   }
 
   function updateDragTurn(next) {
@@ -415,16 +392,6 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
   const nextRight = pages[anchor + 3]
   const prevLeft = pages[anchor - 2]
   const prevRight = pages[anchor - 1]
-  const dragLeftPage = dragTurn?.dir === 'backward'
-    ? (isMobile ? pages[anchor - 1] : prevLeft)
-    : dragTurn?.dir === 'forward' && isMobile
-      ? pages[anchor + 1]
-      : leftPage
-  const dragRightPage = dragTurn?.dir === 'forward' ? nextRight : rightPage
-  const visualLeft = dragTurn ? dragLeftPage : leftPage
-  const visualRight = dragTurn ? dragRightPage : rightPage
-  const visualLeftIndex = pages.indexOf(visualLeft)
-  const visualRightIndex = pages.indexOf(visualRight)
   const cornerFold = dragTurn?.mode === 'corner' ? dragTurn : null
   const cornerPageIndex = cornerFold
     ? (cornerFold.dir === 'forward' ? anchor + 1 : anchor)
@@ -436,6 +403,23 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
         : anchor - 1)
     : -1
   const cornerBackPage = cornerBackIndex >= 0 ? pages[cornerBackIndex] : null
+
+  // 折角只是把这张纸翻过来，露出的是同一张纸的背面。
+  // 底下不能再换成“下一页”，否则会像玻璃一样透到后一页。
+  const dragLeftPage = cornerFold?.dir === 'backward'
+    ? cornerBackPage
+    : dragTurn?.dir === 'backward'
+      ? (isMobile ? pages[anchor - 1] : prevLeft)
+      : dragTurn?.dir === 'forward' && isMobile
+        ? pages[anchor + 1]
+        : leftPage
+  const dragRightPage = cornerFold?.dir === 'forward'
+    ? cornerBackPage
+    : dragTurn?.dir === 'forward' ? nextRight : rightPage
+  const visualLeft = dragTurn ? dragLeftPage : leftPage
+  const visualRight = dragTurn ? dragRightPage : rightPage
+  const visualLeftIndex = pages.indexOf(visualLeft)
+  const visualRightIndex = pages.indexOf(visualRight)
 
   const cornerClip = cornerFold
     ? (cornerFold.dir === 'forward'
@@ -543,6 +527,7 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
               <Icon name="chevronLeft" size={24} />
             </button>
 
+            {false ? (
             <div
               className={`book-stage ${isMobile ? 'mobile' : 'desktop'} ${flip ? 'is-flipping' : ''} ${dragging ? 'is-dragging' : ''}`}
               onPointerDown={handlePointerDown}
@@ -656,7 +641,6 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
                           draggable="false"
                         />
                       ) : null}
-                      <span className="corner-flap-veil" />
                       <span className="corner-flap-shine" />
                     </div>
                   </div>
@@ -712,6 +696,16 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
               </div>
               <span className="book-shadow" />
             </div>
+            ) : (
+              <TurnBook
+                ref={turnRef}
+                pages={pages}
+                book={book}
+                anchor={anchor}
+                single={isMobile}
+                onTurned={handleTurned}
+              />
+            )}
 
             <button type="button" className="reader-arrow right" onClick={() => go(1)} aria-label="下一页">
               <Icon name="chevronRight" size={24} />
