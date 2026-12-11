@@ -148,18 +148,42 @@ export function exportBookAsJSON(book) {
 }
 
 export function exportBookAsPDF(book) {
-  const win = window.open('', '_blank')
-  if (!win) {
-    throw new Error('浏览器拦截了打印窗口，请允许弹出窗口后重试')
+  // 用页面内的隐藏 iframe 打印，避免 window.open 被弹窗拦截。
+  const frame = document.createElement('iframe')
+  frame.setAttribute('aria-hidden', 'true')
+  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:2px;height:2px;border:0;opacity:0;pointer-events:none;'
+  document.body.appendChild(frame)
+
+  const win = frame.contentWindow
+  const doc = frame.contentDocument
+  if (!win || !doc) {
+    frame.remove()
+    throw new Error('当前浏览器无法创建打印页面')
   }
-  try {
-    win.opener = null
-  } catch {
-    // Cross-window access can be restricted; the print window still works.
+
+  const cleanup = () => {
+    window.setTimeout(() => frame.remove(), 800)
   }
-  win.document.open()
-  win.document.write(buildStandaloneHTML(book, { autoPrint: true }))
-  win.document.close()
-  win.focus()
-  return win
+
+  doc.open()
+  doc.write(buildStandaloneHTML(book, { autoPrint: false }))
+  doc.close()
+  win.addEventListener('afterprint', cleanup, { once: true })
+
+  // 等排版和图片就绪后再调起系统打印，不会经过 window.open。
+  window.setTimeout(() => {
+    try {
+      win.focus()
+      win.print()
+    } catch {
+      cleanup()
+    }
+  }, 320)
+
+  // 兜底清理，避免某些浏览器不触发 afterprint。
+  window.setTimeout(() => {
+    if (frame.isConnected) frame.remove()
+  }, 120000)
+
+  return frame
 }

@@ -352,14 +352,22 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
   }
 
   async function toggleFullscreen() {
+    if (fullscreen) {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen?.().catch(() => {})
+      }
+      setFullscreen(false)
+      return
+    }
     try {
-      if (!document.fullscreenElement) {
-        await readerRef.current?.requestFullscreen?.()
+      if (!document.fullscreenElement && readerRef.current?.requestFullscreen) {
+        await readerRef.current.requestFullscreen()
       } else {
-        await document.exitFullscreen?.()
+        setFullscreen(true)
       }
     } catch {
-      onToast?.({ message: '全屏模式暂时不可用', tone: 'error' })
+      // 插件面板可能不允许 Fullscreen API，退回整屏阅读层。
+      setFullscreen(true)
     }
   }
 
@@ -374,6 +382,10 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
         go(-1)
       } else if (event.key === 'Escape') {
         if (document.fullscreenElement) return
+        if (fullscreen) {
+          setFullscreen(false)
+          return
+        }
         onClose()
       } else if (event.key === ' ') {
         event.preventDefault()
