@@ -31,7 +31,7 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
   const [mobileDir, setMobileDir] = useState('next')
   const timerRef = useRef(null)
   const readerRef = useRef(null)
-  const dragRef = useRef({ active: false, startX: 0, startY: 0, dx: 0, dy: 0, width: 1, height: 1, corner: null, pointerId: null, moved: false })
+  const dragRef = useRef({ active: false, startX: 0, startY: 0, dx: 0, dy: 0, width: 1, height: 1, stageLeft: 0, stageTop: 0, corner: null, pointerId: null, moved: false })
   const dragTurnRef = useRef(null)
   const suppressClickRef = useRef(false)
   const [dragging, setDragging] = useState(false)
@@ -128,6 +128,62 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
     setDragTurn(next)
   }
 
+  function buildCornerFold(dir, pageWidth, pageHeight, qx, qy) {
+    if (pageWidth < 2 || pageHeight < 2) return null
+    const qX = Math.max(0, Math.min(pageWidth, qx))
+    const qY = Math.max(0, Math.min(pageHeight, qy))
+
+    if (dir === 'forward') {
+      const dx = qX - pageWidth
+      const dy = qY - pageHeight
+      if (dx > -4 || dy > -4) return null
+      const xBottom = pageWidth + dx / 2 + (dy * dy) / (2 * dx)
+      const yRight = pageHeight + dy / 2 + (dx * dx) / (2 * dy)
+      const xB = Math.max(0, Math.min(pageWidth, xBottom))
+      const yR = Math.max(0, Math.min(pageHeight, yRight))
+      const depth = Math.max(pageWidth - xB, pageHeight - yR)
+      if (!Number.isFinite(depth) || depth < 3) return null
+      return {
+        mode: 'corner',
+        dir,
+        pageWidth,
+        pageHeight,
+        qx: qX,
+        qy: qY,
+        xB,
+        yR,
+        progress: Math.min(1, depth / (Math.min(pageWidth, pageHeight) * 0.62)),
+        settling: false,
+      }
+    }
+
+    if (dir === 'backward') {
+      const dx = qX
+      const dy = qY - pageHeight
+      if (dx < 4 || dy > -4) return null
+      const xBottom = dx / 2 + (dy * dy) / (2 * dx)
+      const yLeft = pageHeight + dy / 2 + (dx * dx) / (2 * dy)
+      const xB = Math.max(0, Math.min(pageWidth, xBottom))
+      const yL = Math.max(0, Math.min(pageHeight, yLeft))
+      const depth = Math.max(xB, pageHeight - yL)
+      if (!Number.isFinite(depth) || depth < 3) return null
+      return {
+        mode: 'corner',
+        dir,
+        pageWidth,
+        pageHeight,
+        qx: qX,
+        qy: qY,
+        xB,
+        yL,
+        progress: Math.min(1, depth / (Math.min(pageWidth, pageHeight) * 0.62)),
+        settling: false,
+      }
+    }
+
+    return null
+  }
+
   function handlePointerDown(event) {
     if (!opened || ended || flip || timerRef.current) return
     if (event.pointerType === 'mouse' && event.button !== 0) return
@@ -159,6 +215,8 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
       dy: 0,
       width,
       height,
+      stageLeft: rect.left,
+      stageTop: rect.top,
       corner,
       pointerId: event.pointerId,
       moved: false,
@@ -185,23 +243,12 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
     drag.dy = dy
 
     if (drag.corner) {
-      // 用横向位移决定折角大小，纸角尖端就会跟着手指的横向位置走。
-      const pull = Math.max(0, drag.corner === 'forward' ? -dx : dx)
-      if (pull < 6) {
-        if (dragTurnRef.current) updateDragTurn(null)
-        return
-      }
       const pageWidth = isMobile ? drag.width : drag.width / 2
-      const maxSize = Math.min(pageWidth, drag.height) * 0.72
-      const size = Math.min(maxSize, pull * 1.1)
-      updateDragTurn({
-        mode: 'corner',
-        dir: drag.corner,
-        progress: size / maxSize,
-        size,
-        maxSize,
-        settling: false,
-      })
+      const localX = event.clientX - drag.stageLeft - (drag.corner === 'forward' && !isMobile ? pageWidth : 0)
+      const localY = event.clientY - drag.stageTop
+      const fold = buildCornerFold(drag.corner, pageWidth, drag.height, localX, localY)
+      if (fold) updateDragTurn(fold)
+      else if (dragTurnRef.current) updateDragTurn(null)
       return
     }
 
@@ -245,12 +292,7 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
         return
       }
       const settling = turn.mode === 'corner'
-        ? {
-            ...turn,
-            progress: 1,
-            size: turn.maxSize,
-            settling: true,
-          }
+        ? { ...turn, progress: 1, settling: true }
         : { ...turn, progress: commit ? 1 : 0, settling: true }
       updateDragTurn(settling)
       const settleMs = turn.mode === 'corner' ? 320 : (commit ? 380 : 230)
@@ -359,13 +401,29 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
   const dragRightPage = dragTurn?.dir === 'forward' ? nextRight : rightPage
   const visualLeft = dragTurn ? dragLeftPage : leftPage
   const visualRight = dragTurn ? dragRightPage : rightPage
-  const cornerPageIndex = dragTurn?.mode === 'corner'
-    ? (dragTurn.dir === 'forward' ? anchor + 1 : anchor)
+  const visualLeftIndex = pages.indexOf(visualLeft)
+  const visualRightIndex = pages.indexOf(visualRight)
+  const cornerFold = dragTurn?.mode === 'corner' ? dragTurn : null
+  const cornerPageIndex = cornerFold
+    ? (cornerFold.dir === 'forward' ? anchor + 1 : anchor)
     : null
   const cornerPage = cornerPageIndex == null ? null : pages[cornerPageIndex]
-  const cornerClip = dragTurn?.dir === 'forward'
-    ? 'polygon(0 0, 100% 0, 100% calc(100% - var(--fold-size)), calc(100% - var(--fold-size)) 100%, 0 100%)'
-    : 'polygon(0 0, 100% 0, 100% 100%, var(--fold-size) 100%, 0 calc(100% - var(--fold-size)))'
+
+  const cornerClip = cornerFold
+    ? (cornerFold.dir === 'forward'
+        ? `polygon(0px 0px, ${cornerFold.pageWidth}px 0px, ${cornerFold.pageWidth}px ${cornerFold.yR}px, ${cornerFold.xB}px ${cornerFold.pageHeight}px, 0px ${cornerFold.pageHeight}px)`
+        : `polygon(0px 0px, ${cornerFold.pageWidth}px 0px, ${cornerFold.pageWidth}px ${cornerFold.pageHeight}px, ${cornerFold.xB}px ${cornerFold.pageHeight}px, 0px ${cornerFold.yL}px)`)
+    : 'none'
+  const cornerFlapClip = cornerFold
+    ? (cornerFold.dir === 'forward'
+        ? `polygon(${cornerFold.qx}px ${cornerFold.qy}px, ${cornerFold.xB}px ${cornerFold.pageHeight}px, ${cornerFold.pageWidth}px ${cornerFold.yR}px)`
+        : `polygon(${cornerFold.qx}px ${cornerFold.qy}px, ${cornerFold.xB}px ${cornerFold.pageHeight}px, 0px ${cornerFold.yL}px)`)
+    : 'none'
+  const cornerGapClip = cornerFold
+    ? (cornerFold.dir === 'forward'
+        ? `polygon(${cornerFold.pageWidth}px ${cornerFold.pageHeight}px, ${cornerFold.xB}px ${cornerFold.pageHeight}px, ${cornerFold.pageWidth}px ${cornerFold.yR}px)`
+        : `polygon(0px ${cornerFold.pageHeight}px, ${cornerFold.xB}px ${cornerFold.pageHeight}px, 0px ${cornerFold.yL}px)`)
+    : 'none'
 
   return (
     <div
@@ -467,7 +525,12 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
                     {flip?.dir === 'backward' && prevLeft ? (
                       <PageVisual book={book} page={prevLeft} index={anchor - 2} total={pages.length} />
                     ) : visualLeft ? (
-                      <PageVisual book={book} page={visualLeft} index={displayAnchor} total={pages.length} />
+                      <PageVisual
+                        book={book}
+                        page={visualLeft}
+                        index={visualLeftIndex >= 0 ? visualLeftIndex : displayAnchor}
+                        total={pages.length}
+                      />
                     ) : <BlankPage />}
                   </div>
                   {!isMobile ? (
@@ -478,20 +541,21 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
                       {flip?.dir === 'forward' && nextRight ? (
                         <PageVisual book={book} page={nextRight} index={anchor + 3} total={pages.length} />
                       ) : visualRight ? (
-                        <PageVisual book={book} page={visualRight} index={displayAnchor + 1} total={pages.length} />
+                        <PageVisual
+                          book={book}
+                          page={visualRight}
+                          index={visualRightIndex >= 0 ? visualRightIndex : displayAnchor + 1}
+                          total={pages.length}
+                        />
                       ) : <BlankPage />}
                     </div>
                   ) : null}
                   <div className="book-gutter" />
                 </div>
 
-                {dragTurn?.mode === 'corner' ? (
+                {cornerFold ? (
                   <div
-                    className={`corner-peel ${dragTurn.dir} ${dragTurn.settling ? 'settling' : 'live'}`}
-                    style={{
-                      '--fold-size': `${dragTurn.size || 0}px`,
-                      '--fold-progress': dragTurn.progress || 0,
-                    }}
+                    className={`corner-peel ${cornerFold.dir} ${cornerFold.settling ? 'settling' : 'live'}`}
                     aria-hidden="true"
                   >
                     <div className="corner-page" style={{ clipPath: cornerClip }}>
@@ -504,9 +568,41 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
                         />
                       ) : null}
                     </div>
-                    <div className="corner-gap-shadow" />
-                    <div className="corner-crease" />
-                    <div className="corner-flap">
+                    <div className="corner-gap-shadow" style={{ clipPath: cornerGapClip }} />
+                    <svg
+                      className="corner-crease-svg"
+                      viewBox={`0 0 ${cornerFold.pageWidth} ${cornerFold.pageHeight}`}
+                      preserveAspectRatio="none"
+                    >
+                      <line
+                        x1={cornerFold.xB}
+                        y1={cornerFold.pageHeight}
+                        x2={cornerFold.dir === 'forward' ? cornerFold.pageWidth : 0}
+                        y2={cornerFold.dir === 'forward' ? cornerFold.yR : cornerFold.yL}
+                      />
+                      <line
+                        className="corner-free-edge"
+                        x1={cornerFold.qx}
+                        y1={cornerFold.qy}
+                        x2={cornerFold.xB}
+                        y2={cornerFold.pageHeight}
+                      />
+                      <line
+                        className="corner-free-edge"
+                        x1={cornerFold.qx}
+                        y1={cornerFold.qy}
+                        x2={cornerFold.dir === 'forward' ? cornerFold.pageWidth : 0}
+                        y2={cornerFold.dir === 'forward' ? cornerFold.yR : cornerFold.yL}
+                      />
+                    </svg>
+                    <div
+                      className="corner-flap"
+                      style={{
+                        clipPath: cornerFlapClip,
+                        '--tip-x': `${cornerFold.qx}px`,
+                        '--tip-y': `${cornerFold.qy}px`,
+                      }}
+                    >
                       <span className="corner-flap-shine" />
                     </div>
                   </div>

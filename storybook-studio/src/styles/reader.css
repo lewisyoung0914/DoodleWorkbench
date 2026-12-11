@@ -350,14 +350,7 @@
   width: 100%;
 }
 
-@property --fold-size {
-  syntax: '<length>';
-  inherits: true;
-  initial-value: 0px;
-}
-
 .corner-peel {
-  --fold-size: 0px;
   position: absolute;
   z-index: 8;
   top: 0;
@@ -379,10 +372,7 @@
 .corner-peel.settling {
   opacity: 0;
   transform: translate3d(-4%, -3%, 0);
-  transition:
-    --fold-size 300ms cubic-bezier(0.2, 0.75, 0.2, 1),
-    opacity 260ms ease 50ms,
-    transform 320ms cubic-bezier(0.2, 0.75, 0.2, 1);
+  transition: opacity 260ms ease, transform 320ms cubic-bezier(0.2, 0.75, 0.2, 1);
 }
 
 .corner-page {
@@ -399,75 +389,74 @@
 }
 
 .corner-flap {
+  --tip-x: 50%;
+  --tip-y: 50%;
   position: absolute;
   z-index: 3;
-  bottom: 0;
-  width: var(--fold-size);
-  height: var(--fold-size);
-  background: linear-gradient(135deg, #fff9ea 0%, #f1e2c6 54%, #d9c19b 100%);
-  filter: drop-shadow(-9px -8px 11px rgba(46, 32, 15, 0.28));
+  inset: 0;
+  background:
+    radial-gradient(circle at var(--tip-x) var(--tip-y), rgba(255, 255, 255, 0.62), transparent 40%),
+    linear-gradient(135deg, #fffaf0 0%, #f0dfc3 48%, #d7bc94 100%);
+  filter: drop-shadow(-11px -10px 16px rgba(46, 32, 15, 0.42));
 }
 
-.corner-peel.forward .corner-flap {
-  right: 0;
-  clip-path: polygon(0 0, 100% 0, 0 100%);
-}
-
-.corner-peel.backward .corner-flap {
-  left: 0;
-  clip-path: polygon(100% 0, 100% 100%, 0 0);
+.corner-flap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    135deg,
+    transparent 28%,
+    rgba(88, 62, 28, 0.03) 48%,
+    rgba(88, 62, 28, 0.12) 100%
+  );
 }
 
 .corner-flap-shine {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.04) 36%, rgba(92, 63, 28, 0.18) 100%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.03) 36%, rgba(92, 63, 28, 0.2) 100%),
     repeating-linear-gradient(115deg, transparent 0 4px, rgba(110, 80, 40, 0.06) 4px 5px);
 }
 
 .corner-gap-shadow {
   position: absolute;
+  inset: 0;
   z-index: 2;
-  bottom: 0;
-  width: var(--fold-size);
-  height: var(--fold-size);
   pointer-events: none;
-  filter: blur(2px);
+  filter: blur(1.5px);
 }
 
 .corner-peel.forward .corner-gap-shadow {
-  right: 0;
-  clip-path: polygon(100% 0, 100% 100%, 0 100%);
-  background: linear-gradient(315deg, rgba(31, 22, 10, 0.34), transparent 62%);
+  background: linear-gradient(315deg, rgba(31, 22, 10, 0.32), transparent 62%);
 }
 
 .corner-peel.backward .corner-gap-shadow {
-  left: 0;
-  clip-path: polygon(0 0, 100% 100%, 0 100%);
-  background: linear-gradient(225deg, rgba(31, 22, 10, 0.34), transparent 62%);
+  background: linear-gradient(225deg, rgba(31, 22, 10, 0.32), transparent 62%);
 }
 
-.corner-crease {
+.corner-crease-svg {
   position: absolute;
   z-index: 4;
-  width: calc(var(--fold-size) * 1.414);
-  height: 3px;
-  background: linear-gradient(90deg, rgba(66, 44, 18, 0.03), rgba(66, 44, 18, 0.48));
-  filter: blur(0.5px);
-  transform-origin: left bottom;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
 }
 
-.corner-peel.forward .corner-crease {
-  left: calc(100% - var(--fold-size));
-  bottom: 0;
-  transform: rotate(-45deg);
+.corner-crease-svg line {
+  stroke: rgba(48, 31, 12, 0.72);
+  stroke-width: 2.5;
+  filter: drop-shadow(0 1px 1px rgba(255, 255, 255, 0.5));
+  vector-effect: non-scaling-stroke;
 }
 
-.corner-peel.backward .corner-crease {
-  left: 0;
-  bottom: var(--fold-size);
-  transform: rotate(45deg);
+.corner-crease-svg line.corner-free-edge {
+  stroke: rgba(255, 255, 255, 0.38);
+  stroke-width: 1.4;
+  filter: none;
 }
 
 .book-stage.mobile .corner-peel {
