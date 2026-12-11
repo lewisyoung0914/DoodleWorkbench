@@ -56,7 +56,7 @@ pnpm preview
 ## 数据与导出
 
 - 作品保存在 `localStorage` 的 `sprout-storybook.books.v1`。
-- 首次打开会放一本示例书《月亮邮差》，可以删除。
+- 首次打开会放一本完整示例书《小蜗牛去看日出》，封面和 8 页内页都带 AI 插画，可以删除。
 - 「导出 PDF」会打开打印窗口，在目标打印机里选择「另存为 PDF」。
 - 「电子书」导出为单个 HTML 文件，插画内联，双击即可阅读。
 - 「数据备份」导出 JSON，包含完整文字、分镜和画风信息。
@@ -80,7 +80,7 @@ pnpm verify:export       # 打开导出的独立 HTML 检查渲染
 src/
   components/       页面、分镜、阅读器、设置、书架
   data/styles.js    十二套画风与配色
-  data/demo.js      示例绘本《月亮邮差》
+  data/demo.js      示例绘本《小蜗牛去看日出》
   lib/storyEngine.js 离线故事引擎
   lib/illustration.js 确定性 SVG 绘本插画
   lib/exportBook.js  PDF / HTML / JSON 导出

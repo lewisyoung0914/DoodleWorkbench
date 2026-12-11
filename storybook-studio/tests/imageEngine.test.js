@@ -21,8 +21,32 @@ describe('buildPageImagePrompt', () => {
   })
 
   it('falls back to short scene keywords when visual is missing', () => {
-    const page = { ...DEMO_BOOK.pages[0], visual: '' }
-    const prompt = buildPageImagePrompt(DEMO_BOOK, page)
+    const page = {
+      id: 'p1',
+      text: '小满和小猫阿团抬头看着月亮。',
+      visual: '',
+      scene: {
+        setting: 'home',
+        time: 'night',
+        props: ['moon'],
+        description: '小满和小猫阿团抬头看着月亮。',
+      },
+    }
+    const book = {
+      ...DEMO_BOOK,
+      character: {
+        name: '小满',
+        kind: 'child',
+        signature: '额前有一撮翘起来的头发',
+        outfit: '太阳黄针织毛衣和奶油色背带裤',
+        color: '#d67d63',
+        companionName: '阿团',
+        companionKind: 'cat',
+        companionColor: '#d8a36f',
+      },
+      pages: [page],
+    }
+    const prompt = buildPageImagePrompt(book, page)
     expect(prompt).toContain('小满')
     expect(prompt).toContain('夜晚')
     expect(prompt).not.toContain('小满和小猫阿团抬头看着')

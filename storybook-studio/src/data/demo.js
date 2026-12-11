@@ -1,161 +1,237 @@
-import { DEMO_COVER_IMAGE } from './demoImages.js'
+import { DEMO_ART_REFERENCE, DEMO_COVER_IMAGE, DEMO_PAGE_IMAGES } from './demoImages.js'
 
 const demoPages = [
   {
-    text: '森林小镇的夜晚，月亮忽然不亮了。小猫阿团说：“我们去看看它吧。”',
-    scene: {
-      setting: 'home',
-      time: 'night',
-      composition: 0,
-      props: ['moon'],
-      companion: true,
-      heroKind: 'child',
-      companionKind: 'cat',
-      moonDim: true,
-      description: '安静的夜晚，窗边小屋外，小满和小猫阿团抬头看着一轮暗淡的月亮。儿童绘本插画，深蓝与金色，柔和纸张纹理。',
+    "id": "demo-page-1",
+    "text": "草丛里住着小蜗牛慢慢。每天早上，它都望着远处的山。",
+    "visual": "远景，画面里只有一只小蜗牛慢慢，它趴在草叶上抬头张望，眼睛望向前方，小蚂蚁从旁边走过，露珠，草丛和远山，清晨柔光",
+    "scene": {
+      "setting": "mountain",
+      "time": "day",
+      "composition": 0,
+      "props": [
+        "parcel"
+      ],
+      "companion": false,
+      "weather": "clear",
+      "focus": "wide",
+      "description": "远景，小蜗牛慢慢趴在草叶上，抬头张望，眼睛望向前方，小蚂蚁从旁边走过，露珠，草丛和远山，清晨柔光",
+      "mood": "journey",
+      "heroKind": "snail",
+      "companionKind": "firefly"
     },
+    "artSeed": 4200
   },
   {
-    text: '我背上小布包，装进三颗萤火虫、一块蜂蜜饼，还有妈妈织的红围巾。',
-    scene: {
-      setting: 'home',
-      time: 'night',
-      composition: 2,
-      props: ['lantern', 'scarf'],
-      companion: true,
-      heroKind: 'child',
-      companionKind: 'cat',
-      moonDim: true,
-      description: '夜晚小屋门口，小满背着布包，手里提着灯笼，小猫阿团跟在旁边。画面温暖、安静，有萤火虫的光。',
+    "id": "demo-page-2",
+    "text": "山好高，路好长。慢慢爬一步，要等好一会儿。",
+    "visual": "全景，慢慢贴在石阶下，微微皱眉，触角朝上望，小草轻轻摇晃，一颗小石子，长长的小路，正午阳光",
+    "scene": {
+      "setting": "garden",
+      "time": "day",
+      "composition": 1,
+      "props": [
+        "scarf"
+      ],
+      "companion": true,
+      "weather": "clear",
+      "focus": "wide",
+      "description": "全景，慢慢贴在石阶下，微微皱眉，触角朝上望，小草轻轻摇晃，一颗小石子，长长的小路，正午阳光",
+      "mood": "journey",
+      "heroKind": "snail",
+      "companionKind": "firefly"
     },
+    "artSeed": 4261
   },
   {
-    text: '我们沿着银河小路往上走，露珠在草叶上替我们数着脚步。',
-    scene: {
-      setting: 'garden',
-      time: 'night',
-      composition: 1,
-      props: ['stars', 'stream'],
-      companion: true,
-      heroKind: 'child',
-      companionKind: 'cat',
-      description: '夜晚的秘密花园里，一条发光的小路通向天空，小满和小猫阿团一起往上走，露珠闪闪发亮。',
+    "id": "demo-page-3",
+    "text": "慢慢背好小壳，出发了。它说：我慢慢走，我不停下。",
+    "visual": "中景，慢慢背着小壳向前爬，抿着嘴很认真，触角指向前方，露珠滚落，小壳，草丛小路，早晨金光",
+    "scene": {
+      "setting": "garden",
+      "time": "day",
+      "composition": 2,
+      "props": [
+        "flowers"
+      ],
+      "companion": true,
+      "weather": "clear",
+      "focus": "wide",
+      "description": "中景，慢慢背着小壳向前爬，抿着嘴很认真，触角指向前方，露珠滚落，小壳，草丛小路，早晨金光",
+      "mood": "journey",
+      "heroKind": "snail",
+      "companionKind": "firefly"
     },
+    "artSeed": 4322
   },
   {
-    text: '半路上，一朵灰云挡住了路。它说自己只是太孤单，才把月亮藏了起来。',
-    scene: {
-      setting: 'sky',
-      time: 'night',
-      composition: 3,
-      props: ['cloud', 'stars'],
-      companion: true,
-      heroKind: 'child',
-      companionKind: 'cat',
-      description: '云层之上，一朵巨大的灰云低着头，小满和小猫阿团站在云边，远处有星星和暗淡的月光。',
+    "id": "demo-page-4",
+    "text": "路上遇见萤火虫小灯。小灯说：我陪你走一段。",
+    "visual": "近景，慢慢抬头，眼睛亮亮的，触角轻轻碰上，萤火虫停在旁边，小灯笼，傍晚草丛，蓝紫色暮光",
+    "scene": {
+      "setting": "forest",
+      "time": "dusk",
+      "composition": 3,
+      "props": [
+        "stream",
+        "lantern"
+      ],
+      "companion": true,
+      "weather": "clear",
+      "focus": "wide",
+      "description": "近景，慢慢抬头，眼睛亮亮的，触角轻轻碰上，萤火虫停在旁边，小灯笼，傍晚草丛，蓝紫色暮光",
+      "mood": "journey",
+      "heroKind": "snail",
+      "companionKind": "firefly"
     },
+    "artSeed": 4383
   },
   {
-    text: '阿团把蜂蜜饼分给灰云，我把萤火虫放进它的口袋。灰云慢慢变轻了。',
-    scene: {
-      setting: 'sky',
-      time: 'night',
-      composition: 0,
-      props: ['cloud', 'cake', 'stars'],
-      companion: true,
-      heroKind: 'child',
-      companionKind: 'cat',
-      description: '云层上，小满把发光的萤火虫放进灰云的口袋，小猫阿团递出蜂蜜饼，灰云露出微笑。',
+    "id": "demo-page-5",
+    "text": "天黑了，石头又高又滑。小灯照亮，慢慢一步一步爬。",
+    "visual": "全景，画面里只有一只小蜗牛慢慢在中间往前爬，笑得弯弯的，触角轻轻摆，小蚂蚁和小瓢虫跟在旁边，草坡，野花，小灯笼，弯弯山路，星光",
+    "scene": {
+      "setting": "mountain",
+      "time": "night",
+      "composition": 1,
+      "props": [
+        "lantern",
+        "stars"
+      ],
+      "companion": true,
+      "weather": "clear",
+      "focus": "wide",
+      "description": "全景，画面里只有一只小蜗牛慢慢在中间往前爬，笑得弯弯的，触角轻轻摆，小蚂蚁和小瓢虫跟在旁边，草坡，野花，小灯笼，弯弯山路，星光",
+      "mood": "journey",
+      "heroKind": "snail",
+      "companionKind": "firefly"
     },
+    "artSeed": 4444
   },
   {
-    text: '月亮从云后探出头，却还是暗暗的。原来它把光借给了迷路的小星星。',
-    scene: {
-      setting: 'sky',
-      time: 'night',
-      composition: 2,
-      props: ['moon', 'stars', 'cloud'],
-      companion: true,
-      heroKind: 'child',
-      companionKind: 'cat',
-      moonDim: true,
-      description: '巨大的月亮从云后探出头，光芒很淡，一群小星星围在月亮身边，像在听一个秘密。',
+    "id": "demo-page-6",
+    "text": "小蚂蚁和小瓢虫也来了。大家一起，慢慢地走。",
+    "visual": "全景，慢慢在中间往前爬，笑得弯弯的，触角轻轻摆，蚂蚁和瓢虫在旁边跟着，小灯笼，弯弯山路，星光",
+    "scene": {
+      "setting": "mountain",
+      "time": "night",
+      "composition": 0,
+      "props": [
+        "stars",
+        "lantern"
+      ],
+      "companion": true,
+      "weather": "clear",
+      "focus": "wide",
+      "description": "全景，慢慢在中间往前爬，笑得弯弯的，触角轻轻摆，蚂蚁和瓢虫在旁边跟着，小灯笼，弯弯山路，星光",
+      "mood": "journey",
+      "heroKind": "snail",
+      "companionKind": "firefly"
     },
+    "artSeed": 4505
   },
   {
-    text: '我们一起把红围巾系在月亮上。月亮笑了，光像牛奶一样洒下来。',
-    scene: {
-      setting: 'sky',
-      time: 'night',
-      composition: 1,
-      props: ['moon', 'scarf', 'stars'],
-      companion: true,
-      heroKind: 'child',
-      companionKind: 'cat',
-      description: '小满把红围巾系在月亮的下沿，月亮露出笑脸，金色光芒像牛奶一样洒向云层，小猫阿团在旁边拍手。',
+    "id": "demo-page-7",
+    "text": "天亮了。太阳从云里跳出来，山顶一片金黄。",
+    "visual": "远景，画面里只有一只小蜗牛慢慢站在山顶石头上，张大嘴巴笑，眼睛望着东方，小蚂蚁和小瓢虫在旁边挥手，云海，山顶岩石，金色日出光",
+    "scene": {
+      "setting": "mountain",
+      "time": "day",
+      "composition": 2,
+      "props": [
+        "sun",
+        "clouds"
+      ],
+      "companion": false,
+      "weather": "clear",
+      "focus": "wide",
+      "description": "远景，画面里只有一只小蜗牛慢慢站在山顶石头上，张大嘴巴笑，眼睛望着东方，小蚂蚁和小瓢虫在旁边挥手，云海，山顶岩石，金色日出光",
+      "mood": "journey",
+      "heroKind": "snail",
+      "companionKind": "firefly"
     },
+    "artSeed": 4566
   },
   {
-    text: '回到家，窗台上的月亮灯还亮着。阿团蜷在我脚边，我们都有了自己的光。',
-    scene: {
-      setting: 'home',
-      time: 'night',
-      composition: 0,
-      props: ['lantern', 'moon'],
-      companion: true,
-      heroKind: 'child',
-      companionKind: 'cat',
-      description: '回到家，窗台上的小灯亮着，小满坐在窗边，小猫阿团蜷在脚边，窗外是一轮明亮的月亮。',
+    "id": "demo-page-8",
+    "text": "慢慢回到草丛，缩进小壳。它记得那金色的光。",
+    "visual": "近景，画面里只有一只小蜗牛慢慢缩在小壳里露出笑脸，眼睛半闭，触角收好，小蚂蚁和小瓢虫在旁边打盹，小壳，草丛与远山，柔和月光",
+    "scene": {
+      "setting": "mountain",
+      "time": "night",
+      "composition": 1,
+      "props": [
+        "lantern"
+      ],
+      "companion": false,
+      "weather": "clear",
+      "focus": "wide",
+      "description": "近景，画面里只有一只小蜗牛慢慢缩在小壳里露出笑脸，眼睛半闭，触角收好，小蚂蚁和小瓢虫在旁边打盹，小壳，草丛与远山，柔和月光",
+      "mood": "journey",
+      "heroKind": "snail",
+      "companionKind": "firefly"
     },
-  },
+    "artSeed": 4627
+  }
 ]
 
 export const DEMO_BOOK = {
-  id: 'demo-moon-postman',
-  title: '月亮邮差',
-  subtitle: '一个关于光、分享和回家的故事',
-  idea: '月亮忘记怎么发光了，我和小猫去帮它',
-  age: '5-7',
-  author: '小满',
-  theme: 'light',
-  themeLabel: '光与分享',
-  styleId: 'dream',
-  status: 'published',
-  isDemo: true,
-  coverImage: DEMO_COVER_IMAGE,
-  coverModel: 'qwen-image-3.0-pro',
-  artStatus: 'partial',
-  character: {
-    name: '小满',
-    kind: 'child',
-    signature: '额前有一撮翘起来的头发',
-    outfit: '太阳黄针织毛衣和奶油色背带裤',
-    color: '#d67d63',
-    companionName: '阿团',
-    companionKind: 'cat',
-    companionColor: '#d8a36f',
-    lock: 'strict',
+  ...{
+  "id": "demo-snail-sunrise",
+  "title": "小蜗牛去看日出",
+  "subtitle": "慢慢走，也能看见日出。",
+  "idea": "一只小蜗牛想去山顶看日出，它走得很慢，但一直没有停下",
+  "age": "5-7",
+  "author": "小芽绘本工坊",
+  "theme": "journey",
+  "themeLabel": "出发",
+  "styleId": "pencil",
+  "status": "published",
+  "isDemo": true,
+  "textMode": "caption",
+  "coverModel": "qwen-image-3.0-pro",
+  "artModel": "qwen-image-3.0-pro",
+  "artStatus": "ready",
+  "character": {
+    "name": "小蜗牛",
+    "enName": "a little snail",
+    "kind": "snail",
+    "age": null,
+    "signature": "背上的壳有一圈奶油色螺旋",
+    "outfit": "一片当帽子的小叶子",
+    "color": "#c97a5c",
+    "companionName": "小灯",
+    "companionKind": "firefly",
+    "companionColor": "#d7aa62",
+    "lock": "strict"
   },
-  wizard: {
-    sceneKey: 'stars',
-    soul: {
-      emotion: 'warm',
-      theme: 'family',
-      narrative: 'quest',
-      pacing: 'gentle',
-      color: 'dreamy',
+  "wizard": {
+    "ageBand": "5-7",
+    "sceneKey": "meadow",
+    "learningDomain": "language",
+    "bilingual": false,
+    "cclp": "strict",
+    "soul": {
+      "emotion": "curious",
+      "theme": "discovery",
+      "narrative": "journey",
+      "pacing": "varied",
+      "color": "fresh"
     },
-    learningDomain: 'language',
-    bilingual: false,
-    cclp: 'strict',
+    "safety": {
+      "safe": true,
+      "reasons": [],
+      "message": ""
+    }
   },
-  createdAt: '2026-12-07T10:20:00.000Z',
-  updatedAt: '2026-12-09T20:05:00.000Z',
-  coverArtSeed: 827311,
+  "createdAt": "2026-12-11T10:00:00.000Z",
+  "updatedAt": "2026-12-11T10:00:00.000Z",
+  "coverArtSeed": 445477666
+},
+  coverImage: DEMO_COVER_IMAGE,
+  artReference: DEMO_ART_REFERENCE,
   pages: demoPages.map((page, index) => ({
-    id: `demo-page-${index + 1}`,
-    text: page.text,
-    scene: page.scene,
-    artSeed: 3107 + index * 37,
+    ...page,
+    image: DEMO_PAGE_IMAGES[index],
   })),
 }
