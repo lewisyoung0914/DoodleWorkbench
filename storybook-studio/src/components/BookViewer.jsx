@@ -31,10 +31,11 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
   const [mobileDir, setMobileDir] = useState('next')
   const timerRef = useRef(null)
   const readerRef = useRef(null)
-  const dragRef = useRef({ active: false, startX: 0, startY: 0, dx: 0, dy: 0, pointerId: null, moved: false })
+  const dragRef = useRef({ active: false, startX: 0, startY: 0, dx: 0, dy: 0, width: 1, pointerId: null, moved: false })
+  const dragTurnRef = useRef(null)
   const suppressClickRef = useRef(false)
-  const [dragX, setDragX] = useState(0)
   const [dragging, setDragging] = useState(false)
+  const [dragTurn, setDragTurn] = useState(null)
   const style = getStyle(book?.styleId)
 
   useEffect(() => {
@@ -45,9 +46,10 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
     setFlip(null)
     setReading(false)
     setMobileDir('next')
-    setDragX(0)
     setDragging(false)
+    setDragTurn(null)
     dragRef.current.active = false
+    dragTurnRef.current = null
     suppressClickRef.current = false
   }, [open, book?.id])
 
@@ -121,16 +123,23 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
     }
   }
 
+  function updateDragTurn(next) {
+    dragTurnRef.current = next
+    setDragTurn(next)
+  }
+
   function handlePointerDown(event) {
     if (!opened || ended || flip || timerRef.current) return
     if (event.pointerType === 'mouse' && event.button !== 0) return
     if (event.target.closest?.('button, a, input, textarea, select')) return
+    stopReading()
     dragRef.current = {
       active: true,
       startX: event.clientX,
       startY: event.clientY,
       dx: 0,
       dy: 0,
+      width: event.currentTarget.getBoundingClientRect().width || 1,
       pointerId: event.pointerId,
       moved: false,
     }
@@ -154,7 +163,18 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
     if (event.cancelable) event.preventDefault()
     drag.dx = dx
     drag.dy = dy
-    setDragX(Math.max(-120, Math.min(120, dx)))
+
+    const dir = dx < 0 ? 'forward' : 'backward'
+    const step = isMobile ? 1 : 2
+    const canTurn = dir === 'forward'
+      ? (isMobile ? anchor < pages.length - 1 : anchor + 2 < pages.length)
+      : (isMobile ? anchor > 0 : anchor >= 2)
+    if (!canTurn) {
+      if (dragTurnRef.current) updateDragTurn(null)
+      return
+    }
+    const progress = Math.min(1, Math.abs(dx) / (drag.width * 0.52))
+    updateDragTurn({ dir, progress, settling: false })
   }
 
   function finishDrag(event, cancelled = false) {
@@ -163,7 +183,6 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
     const { moved, dx, dy } = drag
     drag.active = false
     setDragging(false)
-    setDragX(0)
     try {
       event.currentTarget.releasePointerCapture?.(event.pointerId)
     } catch {
@@ -173,8 +192,26 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
       suppressClickRef.current = true
       setTimeout(() => {
         suppressClickRef.current = false
-      }, 280)
+      }, 320)
     }
+
+    const turn = dragTurnRef.current
+    if (turn) {
+      const commit = !cancelled && turn.progress >= 0.26
+      updateDragTurn({ ...turn, progress: commit ? 1 : 0, settling: true })
+      const settleMs = commit ? 380 : 230
+      timerRef.current = setTimeout(() => {
+        if (commit) {
+          const step = isMobile ? 1 : 2
+          setAnchor(anchor + (turn.dir === 'forward' ? step : -step))
+          setMobileDir(turn.dir === 'forward' ? 'next' : 'prev')
+        }
+        updateDragTurn(null)
+        timerRef.current = null
+      }, settleMs)
+      return
+    }
+
     if (!cancelled && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.1) {
       go(dx < 0 ? 1 : -1)
     }
@@ -260,6 +297,14 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
   const nextRight = pages[anchor + 3]
   const prevLeft = pages[anchor - 2]
   const prevRight = pages[anchor - 1]
+  const dragLeftPage = dragTurn?.dir === 'backward'
+    ? (isMobile ? pages[anchor - 1] : prevLeft)
+    : dragTurn?.dir === 'forward' && isMobile
+      ? pages[anchor + 1]
+      : leftPage
+  const dragRightPage = dragTurn?.dir === 'forward' ? nextRight : rightPage
+  const visualLeft = dragTurn ? dragLeftPage : leftPage
+  const visualRight = dragTurn ? dragRightPage : rightPage
 
   return (
     <div
@@ -345,7 +390,6 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
 
             <div
               className={`book-stage ${isMobile ? 'mobile' : 'desktop'} ${flip ? 'is-flipping' : ''} ${dragging ? 'is-dragging' : ''}`}
-              style={{ '--drag-px': dragX }}
               onPointerDown={handlePointerDown}
               onPointerMove={handlePointerMove}
               onPointerUp={(event) => finishDrag(event)}
@@ -361,8 +405,8 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
                   >
                     {flip?.dir === 'backward' && prevLeft ? (
                       <PageVisual book={book} page={prevLeft} index={anchor - 2} total={pages.length} />
-                    ) : leftPage ? (
-                      <PageVisual book={book} page={leftPage} index={displayAnchor} total={pages.length} />
+                    ) : visualLeft ? (
+                      <PageVisual book={book} page={visualLeft} index={displayAnchor} total={pages.length} />
                     ) : <BlankPage />}
                   </div>
                   {!isMobile ? (
@@ -372,15 +416,43 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
                     >
                       {flip?.dir === 'forward' && nextRight ? (
                         <PageVisual book={book} page={nextRight} index={anchor + 3} total={pages.length} />
-                      ) : rightPage ? (
-                        <PageVisual book={book} page={rightPage} index={displayAnchor + 1} total={pages.length} />
+                      ) : visualRight ? (
+                        <PageVisual book={book} page={visualRight} index={displayAnchor + 1} total={pages.length} />
                       ) : <BlankPage />}
                     </div>
                   ) : null}
                   <div className="book-gutter" />
                 </div>
 
-                {flip ? (
+                {dragTurn ? (
+                  <div
+                    className={`turn-sheet drag ${dragTurn.dir} ${dragTurn.settling ? 'settling' : 'live'}`}
+                    style={{ '--turn-progress': dragTurn.progress }}
+                  >
+                    <div className="turn-face front">
+                      {dragTurn.dir === 'forward' && pages[anchor + 1] ? (
+                        <PageVisual book={book} page={pages[anchor + 1]} index={anchor + 1} total={pages.length} />
+                      ) : null}
+                      {dragTurn.dir === 'backward' && pages[anchor] ? (
+                        <PageVisual book={book} page={pages[anchor]} index={anchor} total={pages.length} />
+                      ) : null}
+                    </div>
+                    <div className="turn-face back">
+                      {dragTurn.dir === 'forward' && pages[anchor + (isMobile ? 1 : 2)] ? (
+                        <PageVisual
+                          book={book}
+                          page={pages[anchor + (isMobile ? 1 : 2)]}
+                          index={anchor + (isMobile ? 1 : 2)}
+                          total={pages.length}
+                        />
+                      ) : null}
+                      {dragTurn.dir === 'backward' && pages[anchor - 1] ? (
+                        <PageVisual book={book} page={pages[anchor - 1]} index={anchor - 1} total={pages.length} />
+                      ) : null}
+                    </div>
+                    <div className="turn-shade" />
+                  </div>
+                ) : flip ? (
                   <div className={`turn-sheet ${flip.dir}`}>
                     <div className="turn-face front">
                       {flip.dir === 'forward' && pages[flip.from + 1] ? (
