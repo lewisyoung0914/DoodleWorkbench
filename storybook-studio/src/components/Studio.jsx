@@ -16,7 +16,7 @@ import { Icon } from './Icons.jsx'
 
 const STEPS = [
   { n: 1, label: '灵感', desc: '一句话的种子', icon: 'sparkles' },
-  { n: 2, label: '故事', desc: '八页小故事', icon: 'book' },
+  { n: 2, label: '故事', desc: '按年龄定页数', icon: 'book' },
   { n: 3, label: '画风', desc: '给故事挑件衣服', icon: 'image' },
   { n: 4, label: '分镜', desc: '一页一页排好', icon: 'edit' },
   { n: 5, label: '成书', desc: '翻开第一页', icon: 'heart' },
@@ -130,7 +130,7 @@ function IdeaStep({ book, onUpdate, onRegenerate }) {
       <div className="seed-next">
         <div>
           <h3>想换一个故事走向？</h3>
-          <p>会重新生成八页文字和画面建议，已经改过的文字会被替换。</p>
+          <p>会重新生成 {book.pages.length} 页文字和画面建议，已经改过的文字会被替换。</p>
         </div>
         <button type="button" className="btn secondary" onClick={onRegenerate}>
           <Icon name="refresh" size={16} /> 用这颗种子重新发芽
@@ -152,7 +152,7 @@ function StoryStep({ book, onUpdate, onNext, onPrev, onRegenerate }) {
       <div className="step-heading row-heading">
         <div>
           <span className="eyebrow">STEP 02 · THE STORY</span>
-          <h2>故事长出了八片叶子</h2>
+          <h2>故事长出了 {book.pages.length} 片叶子</h2>
           <p>大声读一遍。哪一句拗口，就把它改成孩子会说的话。</p>
         </div>
         <div className="story-stats">
@@ -597,7 +597,7 @@ function StoryboardStep({ book, onUpdate, onNext, onPrev, onOpenSettings, onToas
       <div className="step-heading row-heading">
         <div>
           <span className="eyebrow">STEP 04 · THE STORYBOARD</span>
-          <h2>把八页排成一条呼吸</h2>
+          <h2>把 {book.pages.length} 页排成一条呼吸</h2>
           <p>拖动卡片调整顺序，点“改一改”编辑文字和画面。每一页都可以重新画。</p>
         </div>
         <button type="button" className="btn secondary small" onClick={addPage}>

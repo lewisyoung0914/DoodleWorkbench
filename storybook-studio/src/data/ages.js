@@ -5,6 +5,7 @@ export const AGE_PROFILES = {
     id: '3-5',
     label: '3–5 岁',
     hint: '短句子，多重复',
+    defaultPages: 6,
     maxChars: 18,
     maxSentences: 1,
     repetition: true,
@@ -17,6 +18,7 @@ export const AGE_PROFILES = {
     id: '5-7',
     label: '5–7 岁',
     hint: '完整小故事',
+    defaultPages: 8,
     maxChars: 30,
     maxSentences: 2,
     repetition: false,
@@ -29,6 +31,7 @@ export const AGE_PROFILES = {
     id: '7-10',
     label: '7–10 岁',
     hint: '多一点冒险',
+    defaultPages: 10,
     maxChars: 46,
     maxSentences: 2,
     repetition: false,
@@ -53,7 +56,7 @@ export function shapePageText(text, profile) {
   const hard = profile.maxChars
   const soft = Math.round(hard * 1.15)
   if (profile.maxSentences === 1) {
-    const first = value.match(/^[^。！？!?]*[。！？!?]/)
+    const first = value.match(/^[^。！？!?]*[。！？!?](?:[”」』])?/)
     if (first) value = first[0].trim()
   }
   if (value.length <= soft) return value

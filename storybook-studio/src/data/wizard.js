@@ -3,7 +3,7 @@ export const AGE_BANDS = [
     key: '3-5',
     label: '3–5 岁',
     maxChars: 36,
-    pageHint: '6–8 页',
+    pageHint: '6–12 页',
     domains: ['language', 'cognition', 'social'],
     note: '短句、重复、情绪具体；每页只放一个动作。',
   },

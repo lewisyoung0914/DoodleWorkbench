@@ -10,9 +10,11 @@ const AGE_OPTIONS = [
   { value: '7-10', label: '7–10 岁', hint: '多一点冒险' },
 ]
 
+const PAGE_COUNTS = [6, 7, 8, 9, 10, 11, 12]
+
 const STEPS = [
   { icon: 'sparkles', label: '接住灵感', copy: '一句话就够' },
-  { icon: 'book', label: '长出故事', copy: '八页小故事' },
+  { icon: 'book', label: '长出故事', copy: '6–12 页小故事' },
   { icon: 'image', label: '挑一种画风', copy: '十二种绘本气质' },
   { icon: 'edit', label: '排好分镜', copy: '每页都能改' },
   { icon: 'heart', label: '装订成书', copy: '翻页、朗读、导出' },
@@ -22,6 +24,7 @@ export function Home({ books, creating, engineLabel, onCreate, onRead, onOpenLib
   const [idea, setIdea] = useState('')
   const [childName, setChildName] = useState('')
   const [age, setAge] = useState('5-7')
+  const [pageCount, setPageCount] = useState(ageProfile('5-7').defaultPages)
   const [touched, setTouched] = useState(false)
   const textareaRef = useRef(null)
 
@@ -35,7 +38,12 @@ export function Home({ books, creating, engineLabel, onCreate, onRead, onOpenLib
       textareaRef.current?.focus()
       return
     }
-    onCreate({ idea: idea.trim(), childName: childName.trim(), age })
+    onCreate({ idea: idea.trim(), childName: childName.trim(), age, pageCount: Number(pageCount) })
+  }
+
+  function chooseAge(value) {
+    setAge(value)
+    setPageCount(ageProfile(value).defaultPages)
   }
 
   function pickExample(example) {
@@ -112,13 +120,25 @@ export function Home({ books, creating, engineLabel, onCreate, onRead, onOpenLib
                     key={option.value}
                     type="button"
                     className={age === option.value ? 'active' : ''}
-                    onClick={() => setAge(option.value)}
+                    onClick={() => chooseAge(option.value)}
                     title={option.hint}
                   >
                     {option.label}
                   </button>
                 ))}
               </div>
+              <label className="page-picker">
+                <span>页数</span>
+                <select
+                  value={pageCount}
+                  onChange={(event) => setPageCount(Number(event.target.value))}
+                  aria-label="故事页数"
+                >
+                  {PAGE_COUNTS.map((count) => (
+                    <option value={count} key={count}>{count} 页</option>
+                  ))}
+                </select>
+              </label>
               <button type="submit" className="btn primary create-button" disabled={creating}>
                 {creating ? <span className="mini-spinner light" /> : <Icon name="sparkles" size={17} />}
                 {creating ? '正在发芽…' : '让小芽发芽'}
@@ -127,7 +147,7 @@ export function Home({ books, creating, engineLabel, onCreate, onRead, onOpenLib
             <div className="idea-footnote">
               <span><Icon name="leaf" size={13} /> {engineLabel}</span>
               <span className="age-note">
-                {AGE_OPTIONS.find((option) => option.value === age)?.hint} · 每页 ≤{ageProfile(age).maxChars} 字
+                {ageProfile(age).label} · {pageCount} 页 · 每页 ≤{ageProfile(age).maxChars} 字
               </span>
               <span className={touched && !idea.trim() ? 'error-text' : ''}>
                 {touched && !idea.trim() ? '先写下一句话吧' : 'Ctrl / ⌘ + Enter 开始'}

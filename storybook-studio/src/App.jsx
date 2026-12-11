@@ -25,7 +25,7 @@ const WAIT_MESSAGES = [
   '给主角取一个软乎乎的名字…',
   '让麻烦小一点，让勇气大一点…',
   '在云朵后面藏一轮月亮…',
-  '把八页故事轻轻装订起来…',
+  '把故事轻轻装订起来…',
 ]
 
 function CreationOverlay({ active, remote }) {
@@ -164,7 +164,10 @@ export default function App() {
   }
 
   async function composeBook(input, existing = null) {
-    const local = generateStory(input)
+    const local = generateStory({
+      ...input,
+      pageCount: input?.pageCount ?? existing?.pages?.length,
+    })
     let next = local
     let aiUsed = false
     if (remoteReady) {
@@ -307,7 +310,7 @@ export default function App() {
     }
     return {
       title: '换一个故事重来？',
-      description: '现在这八页文字和画面建议会被新的故事替换，已经选好的画风会保留。',
+      description: `现在这 ${confirm.book?.pages?.length || 0} 页文字和画面建议会被新的故事替换，已经选好的画风会保留。`,
       confirmLabel: '重新发芽',
       tone: 'primary',
       action: () => performRegenerate(confirm.book),

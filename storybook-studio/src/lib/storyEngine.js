@@ -436,6 +436,105 @@ function buildPages(ctx) {
   })
 }
 
+const MIN_PAGE_COUNT = 6
+const MAX_PAGE_COUNT = 12
+
+export function clampPageCount(value, fallback = 8) {
+  const parsed = Number(value)
+  const base = Number.isFinite(parsed) ? Math.round(parsed) : fallback
+  return Math.max(MIN_PAGE_COUNT, Math.min(MAX_PAGE_COUNT, base))
+}
+
+function splitPageText(text) {
+  const value = String(text || '').trim()
+  if (!value) return null
+  // 有对白的页面不拆，否则容易拆出只有半个引号的碎片。
+  if (/[“”]/.test(value)) return null
+  const sentences = value.match(/[^。！？!?]+[。！？!?]?/g)?.map((part) => part.trim()).filter(Boolean) || []
+  if (sentences.length >= 2) {
+    const middle = Math.ceil(sentences.length / 2)
+    return [sentences.slice(0, middle).join(''), sentences.slice(middle).join('')]
+  }
+  const colon = value.indexOf('：')
+  if (colon >= 4 && value.length - colon >= 5) {
+    return [value.slice(0, colon + 1), value.slice(colon + 1)]
+  }
+  const marks = [...value.matchAll(/[，、；]/g)].map((match) => match.index)
+  const splitAt = marks.find((index) => index > 5 && value.length - index > 5)
+    ?? marks[Math.floor(marks.length / 2)]
+  if (Number.isInteger(splitAt)) {
+    return [value.slice(0, splitAt + 1), value.slice(splitAt + 1)]
+  }
+  return null
+}
+
+function splitPage(page) {
+  const parts = splitPageText(page.text)
+  if (!parts) return null
+  const baseScene = page.scene || {}
+  return [
+    { ...page, id: `${page.id}-a`, text: parts[0], artSeed: (page.artSeed || 0) + 1 },
+    {
+      ...page,
+      id: `${page.id}-b`,
+      text: parts[1],
+      artSeed: (page.artSeed || 0) + 2,
+      scene: { ...baseScene, composition: ((baseScene.composition || 0) + 2) % 4 },
+    },
+  ]
+}
+
+function makeDetailPage(page, ctx, index) {
+  return {
+    ...page,
+    id: `${page.id}-d${index}`,
+    text: `${ctx.subject}停下来，听了一会儿风。`,
+    artSeed: (page.artSeed || 0) + 10 + index,
+    scene: {
+      ...page.scene,
+      composition: ((page.scene?.composition || 0) + 1) % 4,
+    },
+  }
+}
+
+/**
+ * 把 8 个基础节拍适配到目标页数：
+ * 6/7 页保留关键节拍，9–12 页优先在句子/逗号处拆页，拆不出来时补一页呼吸页。
+ */
+export function fitStoryPages(pages, target, ctx) {
+  const count = clampPageCount(target, pages.length)
+  if (count === pages.length) return pages
+  if (count < pages.length) {
+    const keep = count <= 6
+      ? [0, 1, 3, 4, 6, 7]
+      : [0, 1, 3, 4, 5, 6, 7]
+    return keep.slice(0, count).map((index) => pages[index])
+  }
+
+  const result = pages.map((page) => ({ ...page }))
+  const candidates = result
+    .map((page, index) => ({ page, index, length: page.text.length }))
+    .filter(({ index }) => index > 0 && index < result.length - 1)
+    .sort((a, b) => b.length - a.length)
+
+  for (const { page } of candidates) {
+    if (result.length >= count) break
+    const index = result.findIndex((item) => item.id === page.id)
+    if (index < 0) continue
+    const split = splitPage(result[index])
+    if (split) result.splice(index, 1, ...split)
+  }
+
+  let guard = 0
+  while (result.length < count && guard < 20) {
+    guard += 1
+    const anchor = result[Math.max(0, result.length - 2)] || result[0]
+    const detail = makeDetailPage(anchor, ctx, result.length)
+    result.splice(result.length - 1, 0, detail)
+  }
+  return result
+}
+
 export function makeSceneDescription(pageScene, ctx, index = 0) {
   const settingNames = {
     ocean: '海边',
@@ -495,9 +594,17 @@ export function generateStory(input, options = {}) {
   const random = mulberry32(hashString(`${cleanedIdea}|${age}|${variant}`))
   const ctx = makeContext(cleanedIdea, age, random)
   const profile = ageProfile(age)
+  const targetPages = clampPageCount(input?.pageCount, profile.defaultPages)
   const themeCopy = THEME_COPY[ctx.theme]
   const title = pick(themeCopy.titles, random)(ctx)
-  const pages = buildPages(ctx).map((page) => ({ ...page, text: shapePageText(page.text, profile) }))
+  const pages = fitStoryPages(buildPages(ctx), targetPages, ctx).map((page, index) => ({
+    ...page,
+    text: shapePageText(page.text, profile),
+    scene: {
+      ...page.scene,
+      composition: COMPOSITIONS[index % COMPOSITIONS.length],
+    },
+  }))
   const styleId = pickAgeStyle(recommendStyle(ctx.theme, pages[0]?.scene.time), profile, hashString(`${cleanedIdea}-${age}-style`))
   const now = new Date().toISOString()
   return normalizeBook({
@@ -557,7 +664,7 @@ export function reinterpretScene(description, baseScene = {}) {
 
 export function regenerateStoryFromBook(book, variant = Date.now()) {
   return generateStory(
-    { idea: book.idea, age: book.age, childName: book.author },
+    { idea: book.idea, age: book.age, childName: book.author, pageCount: book.pages?.length },
     { variant },
   )
 }

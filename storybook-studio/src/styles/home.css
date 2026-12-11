@@ -195,11 +195,35 @@
 }
 
 .inline-field > span,
-.age-picker > span {
+.age-picker > span,
+.page-picker > span {
   font-size: 10px;
   font-weight: 700;
   color: var(--muted);
   letter-spacing: 0.09em;
+}
+
+.page-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.page-picker select {
+  height: 37px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  outline: 0;
+  padding: 0 2px;
+  cursor: pointer;
+}
+
+.page-picker select:focus {
+  border-bottom-color: var(--moss);
 }
 
 .inline-field input {
