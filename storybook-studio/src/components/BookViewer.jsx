@@ -64,7 +64,11 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
   }, [open])
 
   useEffect(() => {
-    const handler = () => setFullscreen(Boolean(document.fullscreenElement))
+    // 只同步“进入”事件；部分内嵌浏览器拒绝 Fullscreen API 时会立刻发一次
+    // fullscreenchange(null)，不能让它把沉浸全屏状态又冲掉。
+    const handler = () => {
+      if (document.fullscreenElement) setFullscreen(true)
+    }
     document.addEventListener('fullscreenchange', handler)
     return () => document.removeEventListener('fullscreenchange', handler)
   }, [])
