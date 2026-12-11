@@ -50,7 +50,7 @@ const PROP_WORDS = {
 export const IMAGE_MODEL = 'qwen-image-3.0-pro'
 
 const NEGATIVE_WORDS = [
-  '文字', '字母', '水印', '签名', '边框', '分镜格',
+  '文字', '字母', '水印', '签名', '边框', '白边', '空白边缘', '分镜格',
   '低分辨率', '模糊', '畸形肢体', '多余手指', '恐怖', '暴力', '成人内容',
   '3D塑料感', '照片写实', '过饱和',
 ]
@@ -103,7 +103,7 @@ export function buildPageImagePrompt(book, page, { cover = false } = {}) {
   const character = book.character || {}
   const index = Math.max(0, book.pages?.findIndex((item) => item.id === page.id) || 0)
   const composition = [
-    '中景，主角偏左，右侧留白',
+    '中景，主角偏左',
     '俯视，主角偏右，前景引导线',
     '近景，主角占三分之一，背景呼吸感',
     '低机位，主角居中，树冠包围',
@@ -137,7 +137,7 @@ export function buildPageImagePrompt(book, page, { cover = false } = {}) {
     emotion.label,
     color.label,
     composition,
-    cover ? '封面，主角近景，环境围绕' : '单页，竖版四比五，下方留白',
+    cover ? '封面，主角近景，环境围绕，满构图，画面铺满' : '单页，竖版四比五，满构图，画面铺满，不要白边',
     '手绘笔触',
     '纸张纹理',
     '自然光',
