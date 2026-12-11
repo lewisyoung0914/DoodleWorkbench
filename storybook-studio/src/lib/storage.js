@@ -37,6 +37,15 @@ function canStore() {
   }
 }
 
+export function migrateDemoBook(books) {
+  if (!Array.isArray(books)) return books
+  const hasOldDemo = books.some((book) => book?.isDemo && book.id !== DEMO_BOOK.id)
+  if (!hasOldDemo) return books
+  return books.map((book) => (
+    book?.isDemo && book.id !== DEMO_BOOK.id ? { ...DEMO_BOOK } : book
+  ))
+}
+
 export function loadBooks() {
   if (!canStore()) return [DEMO_BOOK]
   try {
@@ -47,9 +56,9 @@ export function loadBooks() {
     }
     const parsed = JSON.parse(raw)
     if (!Array.isArray(parsed)) return [DEMO_BOOK]
-    return parsed
-      .filter((book) => book && book.id && Array.isArray(book.pages))
-      .map((book) => normalizeBook(book))
+    return migrateDemoBook(
+      parsed.filter((book) => book && book.id && Array.isArray(book.pages)),
+    ).map((book) => normalizeBook(book))
   } catch {
     return [DEMO_BOOK]
   }
