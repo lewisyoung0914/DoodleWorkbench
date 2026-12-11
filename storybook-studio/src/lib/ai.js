@@ -122,6 +122,29 @@ async function chat(settings, messages, { maxTokens = 2400, temperature = 0.9 } 
   }
 }
 
+export function cleanVisual(value) {
+  return String(value || '')
+    .replace(/[“”"「」『』]/g, '')
+    .replace(/[\r\n]+/g, '，')
+    .replace(/\s+/g, ' ')
+    .replace(/，{2,}/g, '，')
+    .replace(/^，|，$/g, '')
+    .trim()
+    .slice(0, 180)
+}
+
+export function normalizeAIPages(book, parsedPages) {
+  return book.pages.map((page, index) => {
+    const candidate = parsedPages[index]
+    const text = typeof candidate === 'string' ? candidate : candidate?.text
+    const visual = typeof candidate === 'object' ? cleanVisual(candidate?.visual) : ''
+    const next = { ...page }
+    if (text && String(text).trim()) next.text = String(text).trim().slice(0, 220)
+    if (visual) next.visual = visual
+    return next
+  })
+}
+
 export async function enhanceStoryWithAI(book, input, settings) {
   const pageCount = book.pages.length
   const profile = ageProfile(input.age)
@@ -135,27 +158,21 @@ export async function enhanceStoryWithAI(book, input, settings) {
 2. 每页文字要能配一幅画，避免抽象说理；保留孩子原话里的角色和物品。
 3. 主角称呼要前后一致，不要突然换名字。
 4. 最后一页落在安心、满足的感觉上。
-5. 返回严格 JSON：{"title":"不超过12字","subtitle":"一句话","pages":[{"text":"这一页的文字"}]}，pages 必须正好 ${pageCount} 项。`
+5. 每页除了 text，还要给 visual：用逗号分隔的中文画面短词，顺序是景别/机位、主角动作、表情、视线/手部、同伴动作、关键道具、环境、光线。visual 只写画面，不写故事句子、书名、对白、页数或解释。
+6. 返回严格 JSON：{"title":"不超过12字","subtitle":"一句话","pages":[{"text":"这一页的文字","visual":"中景，小满蹲下，双手托腮，眼睛睁大，阿团抬头，灯笼，月光"}]}，pages 必须正好 ${pageCount} 项。`
   const content = await chat(settings, [
     { role: 'system', content: system },
     { role: 'user', content: user },
-  ])
+  ], { maxTokens: 3600 })
   const parsed = parseJSON(content)
   if (!parsed?.title || !Array.isArray(parsed.pages) || parsed.pages.length < 3) {
     throw new Error('AI 返回的故事结构不完整')
   }
-  const pages = book.pages.map((page, index) => {
-    const candidate = parsed.pages[index]
-    const text = typeof candidate === 'string' ? candidate : candidate?.text
-    return text && String(text).trim()
-      ? { ...page, text: String(text).trim().slice(0, 220) }
-      : page
-  })
   return {
     ...book,
     title: String(parsed.title).trim().slice(0, 24),
     subtitle: String(parsed.subtitle || book.subtitle).trim().slice(0, 48),
-    pages,
+    pages: normalizeAIPages(book, parsed.pages),
     aiEnhanced: true,
   }
 }
