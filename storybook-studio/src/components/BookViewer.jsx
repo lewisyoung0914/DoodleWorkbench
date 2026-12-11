@@ -357,17 +357,19 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
         await document.exitFullscreen?.().catch(() => {})
       }
       setFullscreen(false)
+      onToast?.({ message: '已退出全屏', tone: 'info', duration: 1600 })
       return
     }
     try {
       if (!document.fullscreenElement && readerRef.current?.requestFullscreen) {
         await readerRef.current.requestFullscreen()
-      } else {
-        setFullscreen(true)
       }
+      setFullscreen(true)
+      onToast?.({ message: '已进入全屏，按 Esc 退出', tone: 'success', duration: 2200 })
     } catch {
       // 插件面板可能不允许 Fullscreen API，退回整屏阅读层。
       setFullscreen(true)
+      onToast?.({ message: '已进入沉浸阅读，按 Esc 退出', tone: 'success', duration: 2200 })
     }
   }
 
@@ -494,9 +496,15 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
             <Icon name="print" size={18} />
             <span>导出</span>
           </button>
-          <button type="button" className="reader-tool" onClick={toggleFullscreen} title="全屏">
+          <button
+            type="button"
+            className={`reader-tool ${fullscreen ? 'active' : ''}`}
+            onClick={toggleFullscreen}
+            title={fullscreen ? '退出全屏' : '全屏'}
+            aria-pressed={fullscreen}
+          >
             <Icon name="fullscreen" size={18} />
-            <span>全屏</span>
+            <span>{fullscreen ? '退出' : '全屏'}</span>
           </button>
           {onEdit ? (
             <button type="button" className="reader-tool" onClick={() => { onClose(); onEdit(book) }} title="编辑">
