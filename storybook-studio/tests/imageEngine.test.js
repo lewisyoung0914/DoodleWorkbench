@@ -10,4 +10,17 @@ describe('buildPageImagePrompt', () => {
     expect(prompt).toContain('满构图')
     expect(prompt).toContain('画面铺满')
   })
+
+  it('uses the page visual direction in the image prompt', () => {
+    const page = { ...DEMO_BOOK.pages[0], visual: '近景，小满蹲下，双手托腮，阿团抬头' }
+    expect(buildPageImagePrompt(DEMO_BOOK, page)).toContain('小满蹲下，双手托腮')
+  })
+
+  it('falls back to short scene keywords when visual is missing', () => {
+    const page = { ...DEMO_BOOK.pages[0], visual: '' }
+    const prompt = buildPageImagePrompt(DEMO_BOOK, page)
+    expect(prompt).toContain('小满')
+    expect(prompt).toContain('夜晚')
+    expect(prompt).not.toContain('小满和小猫阿团抬头看着')
+  })
 })

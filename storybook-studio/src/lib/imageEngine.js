@@ -94,6 +94,44 @@ export function dialogueOf(page) {
   return firstClause.length >= 2 && firstClause.length <= 12 ? firstClause : ''
 }
 
+export function cleanVisual(value) {
+  return String(value || '')
+    .replace(/[“”"「」『』]/g, '')
+    .replace(/[\r\n]+/g, '，')
+    .replace(/\s+/g, ' ')
+    .replace(/，{2,}/g, '，')
+    .replace(/^，|，$/g, '')
+    .trim()
+    .slice(0, 180)
+}
+
+/** 没有 AI 画面描述时，用角色、场景、道具拼一组短词，绝不把整页故事正文塞进画面。 */
+export function buildPageVisual(book, page) {
+  const direct = cleanVisual(page?.visual)
+  if (direct) return direct
+  const character = book.character || {}
+  const index = Math.max(0, book.pages?.findIndex((item) => item.id === page.id) || 0)
+  const shot = ['中景', '俯视', '近景', '低机位'][index % 4]
+  const settingText = [
+    TIME_LABELS[page.scene?.time] || '白天',
+    SETTING_LABELS[page.scene?.setting] || '户外',
+  ].join('，')
+  const propWords = (page.scene?.props || [])
+    .map((prop) => PROP_WORDS[prop] || prop)
+    .filter(Boolean)
+    .slice(0, 4)
+  return [
+    shot,
+    `${character.name || '小主角'}站在${SETTING_LABELS[page.scene?.setting] || '画面里'}`,
+    '表情自然，看向前方',
+    character.companionName ? `${character.companionName}陪在旁边` : '',
+    ...propWords,
+    settingText,
+    '画面铺满',
+    page.scene?.time === 'night' ? '月光' : page.scene?.time === 'dusk' ? '暖光' : '自然光',
+  ].filter(Boolean).join('，')
+}
+
 export function buildPageImagePrompt(book, page, { cover = false } = {}) {
   const style = getStyle(book.styleId)
   const scene = getScene(book.wizard?.sceneKey)
@@ -119,6 +157,7 @@ export function buildPageImagePrompt(book, page, { cover = false } = {}) {
   const companion = character.companionName
     ? [character.companionName, KIND_LABELS[character.companionKind] || '小动物', `标志色${character.companionColor || '暖黄色'}`]
     : []
+  const visualText = buildPageVisual(book, page)
   const bubble = !cover && book.textMode === 'bubble' ? dialogueOf(page) : ''
   return [
     '儿童绘本插画',
@@ -132,6 +171,7 @@ export function buildPageImagePrompt(book, page, { cover = false } = {}) {
     character.outfit || '固定的服装',
     `主色${character.color || '暖色'}`,
     ...companion,
+    visualText,
     settingText,
     ...propWords,
     emotion.label,
