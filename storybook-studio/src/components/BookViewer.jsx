@@ -31,7 +31,7 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
   const [mobileDir, setMobileDir] = useState('next')
   const timerRef = useRef(null)
   const readerRef = useRef(null)
-  const dragRef = useRef({ active: false, startX: 0, startY: 0, dx: 0, dy: 0, width: 1, pointerId: null, moved: false })
+  const dragRef = useRef({ active: false, startX: 0, startY: 0, dx: 0, dy: 0, width: 1, height: 1, corner: null, pointerId: null, moved: false })
   const dragTurnRef = useRef(null)
   const suppressClickRef = useRef(false)
   const [dragging, setDragging] = useState(false)
@@ -133,13 +133,33 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
     if (event.pointerType === 'mouse' && event.button !== 0) return
     if (event.target.closest?.('button, a, input, textarea, select')) return
     stopReading()
+    const rect = event.currentTarget.getBoundingClientRect()
+    const width = rect.width || 1
+    const height = rect.height || 1
+    const xRatio = (event.clientX - rect.left) / width
+    const yRatio = (event.clientY - rect.top) / height
+    const hasNext = isMobile ? anchor < pages.length - 1 : anchor + 2 < pages.length
+    const hasPrev = isMobile ? anchor > 0 : anchor >= 2
+    let corner = null
+    if (yRatio > 0.58) {
+      if (isMobile) {
+        if (xRatio > 0.62 && hasNext) corner = 'forward'
+        else if (xRatio < 0.38 && hasPrev) corner = 'backward'
+      } else if (xRatio > 0.75 && hasNext) {
+        corner = 'forward'
+      } else if (xRatio < 0.25 && hasPrev) {
+        corner = 'backward'
+      }
+    }
     dragRef.current = {
       active: true,
       startX: event.clientX,
       startY: event.clientY,
       dx: 0,
       dy: 0,
-      width: event.currentTarget.getBoundingClientRect().width || 1,
+      width,
+      height,
+      corner,
       pointerId: event.pointerId,
       moved: false,
     }
@@ -159,11 +179,33 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
       drag.moved = true
       setDragging(true)
     }
-    if (!drag.moved || Math.abs(dx) <= Math.abs(dy)) return
+    if (!drag.moved) return
     if (event.cancelable) event.preventDefault()
     drag.dx = dx
     drag.dy = dy
 
+    if (drag.corner) {
+      // 用横向位移决定折角大小，纸角尖端就会跟着手指的横向位置走。
+      const pull = Math.max(0, drag.corner === 'forward' ? -dx : dx)
+      if (pull < 6) {
+        if (dragTurnRef.current) updateDragTurn(null)
+        return
+      }
+      const pageWidth = isMobile ? drag.width : drag.width / 2
+      const maxSize = Math.min(pageWidth, drag.height) * 0.72
+      const size = Math.min(maxSize, pull * 1.1)
+      updateDragTurn({
+        mode: 'corner',
+        dir: drag.corner,
+        progress: size / maxSize,
+        size,
+        maxSize,
+        settling: false,
+      })
+      return
+    }
+
+    if (Math.abs(dx) <= Math.abs(dy)) return
     const dir = dx < 0 ? 'forward' : 'backward'
     const step = isMobile ? 1 : 2
     const canTurn = dir === 'forward'
@@ -174,7 +216,7 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
       return
     }
     const progress = Math.min(1, Math.abs(dx) / (drag.width * 0.52))
-    updateDragTurn({ dir, progress, settling: false })
+    updateDragTurn({ mode: 'page', dir, progress, settling: false })
   }
 
   function finishDrag(event, cancelled = false) {
@@ -197,9 +239,21 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
 
     const turn = dragTurnRef.current
     if (turn) {
-      const commit = !cancelled && turn.progress >= 0.26
-      updateDragTurn({ ...turn, progress: commit ? 1 : 0, settling: true })
-      const settleMs = commit ? 380 : 230
+      const commit = !cancelled && turn.progress >= (turn.mode === 'corner' ? 0.3 : 0.26)
+      if (turn.mode === 'corner' && !commit) {
+        updateDragTurn(null)
+        return
+      }
+      const settling = turn.mode === 'corner'
+        ? {
+            ...turn,
+            progress: 1,
+            size: turn.maxSize,
+            settling: true,
+          }
+        : { ...turn, progress: commit ? 1 : 0, settling: true }
+      updateDragTurn(settling)
+      const settleMs = turn.mode === 'corner' ? 320 : (commit ? 380 : 230)
       timerRef.current = setTimeout(() => {
         if (commit) {
           const step = isMobile ? 1 : 2
@@ -305,6 +359,13 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
   const dragRightPage = dragTurn?.dir === 'forward' ? nextRight : rightPage
   const visualLeft = dragTurn ? dragLeftPage : leftPage
   const visualRight = dragTurn ? dragRightPage : rightPage
+  const cornerPageIndex = dragTurn?.mode === 'corner'
+    ? (dragTurn.dir === 'forward' ? anchor + 1 : anchor)
+    : null
+  const cornerPage = cornerPageIndex == null ? null : pages[cornerPageIndex]
+  const cornerClip = dragTurn?.dir === 'forward'
+    ? 'polygon(0 0, 100% 0, 100% calc(100% - var(--fold-size)), calc(100% - var(--fold-size)) 100%, 0 100%)'
+    : 'polygon(0 0, 100% 0, 100% 100%, var(--fold-size) 100%, 0 calc(100% - var(--fold-size)))'
 
   return (
     <div
@@ -424,7 +485,32 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
                   <div className="book-gutter" />
                 </div>
 
-                {dragTurn ? (
+                {dragTurn?.mode === 'corner' ? (
+                  <div
+                    className={`corner-peel ${dragTurn.dir} ${dragTurn.settling ? 'settling' : 'live'}`}
+                    style={{
+                      '--fold-size': `${dragTurn.size || 0}px`,
+                      '--fold-progress': dragTurn.progress || 0,
+                    }}
+                    aria-hidden="true"
+                  >
+                    <div className="corner-page" style={{ clipPath: cornerClip }}>
+                      {cornerPage ? (
+                        <PageVisual
+                          book={book}
+                          page={cornerPage}
+                          index={cornerPageIndex}
+                          total={pages.length}
+                        />
+                      ) : null}
+                    </div>
+                    <div className="corner-gap-shadow" />
+                    <div className="corner-crease" />
+                    <div className="corner-flap">
+                      <span className="corner-flap-shine" />
+                    </div>
+                  </div>
+                ) : dragTurn ? (
                   <div
                     className={`turn-sheet drag ${dragTurn.dir} ${dragTurn.settling ? 'settling' : 'live'}`}
                     style={{ '--turn-progress': dragTurn.progress }}
@@ -500,7 +586,7 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
               下一页 <Icon name="chevronRight" size={18} />
             </button>
           </div>
-          <span className="reader-keyhint">点击 / 拖动翻页 · ← → · 空格朗读</span>
+          <span className="reader-keyhint">点击 / 拖动翻页 · 右下角可捏起折页 · ← →</span>
         </footer>
       ) : null}
 
