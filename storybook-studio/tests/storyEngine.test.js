@@ -31,11 +31,12 @@ describe('generateStory', () => {
     expect(book.pages.some((page) => page.text.includes('小狐狸'))).toBe(true)
   })
 
-  it('detects a night story and recommends the starry style', () => {
+  it('detects a night story, then applies the age style bias', () => {
     const book = generateStory({ idea: '月亮忘记怎么发光了，我和小猫去帮它', age: '5-7' })
     expect(book.theme).toBe('light')
-    expect(book.styleId).toBe('dream')
     expect(recommendStyle('light', 'night')).toBe('dream')
+    // 5–7 岁的画风偏好会把 dream 换成这个年龄段更合适的四种气质之一。
+    expect(['watercolor', 'gouache', 'pencil', 'collage']).toContain(book.styleId)
   })
 
   it('is stable for the same idea and variant', () => {
