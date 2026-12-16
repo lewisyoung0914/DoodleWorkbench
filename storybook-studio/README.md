@@ -2,22 +2,17 @@
 
 把孩子的一句念头，变成一本可以翻阅、朗读、导出和管理的图画书。
 
-![首页](docs/screenshots/home.png)
-
-| 分镜台 | 阅读器 |
-| --- | --- |
-| ![分镜台](docs/screenshots/storyboard.png) | ![阅读器](docs/screenshots/reader.png) |
-
 ## 现在能做什么
 
-- **灵感扩写**：输入一句话、孩子年龄和小作者，生成 8 页中文故事。离线引擎覆盖勇气、光与分享、友谊、回家、飞翔、出发、想象等故事线。
-- **十二种画风**：晨光水彩、蜡笔童画、剪纸剧场、柔光厚涂、黏土世界、星夜梦境、彩铅手记、纸片拼贴、水墨留白、青花瓷、年画福气、皮影灯下。系统会按故事气质给出推荐。
+- **灵感扩写**：输入一句话、孩子年龄和小作者，生成 6–12 页中文故事（3–5 岁默认 6 页、5–7 岁默认 8 页、7–10 岁默认 10 页，创建时可手选）。离线引擎覆盖勇气、光与分享、友谊、回家、飞翔、出发、想象等故事线。
+- **十二种画风**：晨光水彩、蜡笔童画、剪纸剧场、柔光厚涂、黏土世界、星夜梦境、彩铅手记、纸片拼贴、水墨留白、青花瓷、年画福气、皮影灯下。系统会按故事气质给出推荐，画风卡片使用内置的 12 张 AI 示意图。
 - **分镜编辑**：拖动排序、改写文字、改画面描述、单页重绘、增删页面。
-- **真实翻页**：桌面端双页跨页 + CSS 3D 翻页；手机端单页阅读；支持键盘翻页、浏览器朗读、全屏。
+- **AI 文生图**：通过 DSH 插件的 Host 桥调用百炼，先生成角色设定图，再以它为参考逐页绘制封面和内页；支持单页重画、只补缺失页、重画封面，没有 Key 时明确提示，不回退成假插画。
+- **真实翻页**：桌面端双页跨页 + turn.js 折页；手机端单页阅读；支持鼠标/触摸拖拽翻页、键盘翻页、浏览器朗读、全屏。
 - **作品管理**：书架筛选、搜索、上架 / 下架、删除、继续编辑。
 - **导出**：PDF（浏览器打印）、独立 HTML 电子书、JSON 数据备份。
-- **AI 增强（可选）**：可接任何 OpenAI 兼容的 `/chat/completions` 接口；失败自动回退离线引擎。
-- **本地优先**：作品和密钥只存在当前浏览器，不上传任何服务器。
+- **AI 增强写作（可选）**：可直接使用 DSH 当前模型，也可接任何 OpenAI 兼容的 `/chat/completions` 接口；失败自动回退离线引擎。
+- **本地优先**：作品和图片存在当前浏览器；使用 AI 时故事文本/画面提示词会发往对应模型服务，密钥留在 DSH 或本机浏览器。
 
 ## 启动
 
@@ -45,18 +40,19 @@ pnpm preview
 
 ## AI 接口
 
-点击右上角「离线引擎」打开设置，选择「AI 增强写作」，填写：
+点击右上角的引擎标签打开设置，有三种模式：
 
-- 接口地址，例如 `https://api.openai.com/v1`
-- 模型名，例如 `gpt-4o-mini`
-- API Key
+- **小芽离线引擎**：不联网，使用内置故事引擎，插画仍需百炼文生图。
+- **DSH 当前模型**：模型目录来自 DSH，和聊天输入框使用同一套 provider/model，由 Host 转发，不需要在浏览器填 Key。
+- **自定义接口**：填写接口地址（例如 `https://api.openai.com/v1`）、模型名和 API Key。接口需要支持 `POST {baseUrl}/chat/completions`；浏览器直连如果遇到跨域限制，可填写本地代理地址。密钥保存在 `localStorage`，仅在当前浏览器里。
 
-接口需要支持 `POST {baseUrl}/chat/completions`。浏览器直连如果遇到跨域限制，可填写本地代理地址。密钥保存在 `localStorage`，仅在当前浏览器里。
+AI 文生图由 DSH 插件读取 `BAILIAN_API_KEY` 后调用百炼，浏览器端不保存百炼 Key。
 
 ## 数据与导出
 
 - 作品保存在 `localStorage` 的 `sprout-storybook.books.v1`。
 - 首次打开会放一本完整示例书《小蜗牛去看日出》，封面和 8 页内页都带 AI 插画，可以删除。
+- 插画在浏览器里裁成 4:5，压缩为约 800×1000 的 JPEG 后存入 localStorage。
 - 「导出 PDF」会打开打印窗口，在目标打印机里选择「另存为 PDF」。
 - 「电子书」导出为单个 HTML 文件，插画内联，双击即可阅读。
 - 「数据备份」导出 JSON，包含完整文字、分镜和画风信息。
@@ -64,12 +60,10 @@ pnpm preview
 ## 开发与验证
 
 ```bash
-pnpm test          # 故事引擎、场景解析、导出 HTML 的单元测试
+pnpm test          # 故事引擎、场景解析、导出 HTML 等单元测试
 pnpm build         # 生产构建
-pnpm verify              # 桌面端端到端截图与流程验证
-pnpm verify:mobile       # 移动端流程与横向溢出验证
-pnpm verify:management   # 上架/下架/备份/PDF/删除验证
-pnpm verify:export       # 打开导出的独立 HTML 检查渲染
+node scripts/build-dsh.mjs   # 重新生成 DSH 插件用的 app.html 和 client.js
+pnpm verify        # 桌面端/移动端端到端截图与流程验证（需先启动 pnpm dev）
 ```
 
 浏览器验证脚本使用本机 Chrome（`C:\Program Files\Google\Chrome\Application\chrome.exe`）和 `playwright-core`，截图输出到 `.artifacts/`。
@@ -78,20 +72,22 @@ pnpm verify:export       # 打开导出的独立 HTML 检查渲染
 
 ```text
 src/
-  components/       页面、分镜、阅读器、设置、书架
-  data/styles.js    十二套画风与配色
-  data/demo.js      示例绘本《小蜗牛去看日出》
-  lib/storyEngine.js 离线故事引擎
-  lib/illustration.js 确定性 SVG 绘本插画
-  lib/exportBook.js  PDF / HTML / JSON 导出
-  lib/storage.js     本地存储与 AI 设置
-  styles/            分模块样式
-tests/               Vitest 单元测试
-scripts/             Playwright 端到端验证
+  components/         页面、分镜、阅读器、设置、书架
+  data/styles.js      十二套画风与配色
+  data/demo.js        示例绘本《小蜗牛去看日出》
+  lib/storyEngine.js  离线故事引擎
+  lib/ai.js           DSH 文字模型桥与自定义接口调用
+  lib/imageEngine.js  文生图请求、角色参考图、压缩
+  lib/illustration.js 旧的确定性 SVG 生成器（已不用于成书）
+  lib/exportBook.js   PDF / HTML / JSON 导出
+  lib/storage.js      本地存储与 AI 设置
+  styles/             分模块样式
+tests/                Vitest 单元测试
+scripts/              build-dsh 与 Playwright 端到端验证
 ```
 
 ## 设计取舍
 
-- **插画不依赖外部图片服务**：封面与内页由百炼文生图生成；画风卡片使用随插件内置的 12 张 AI 示意图，程序化 SVG 只作为书稿页面的占位。
-- **故事引擎优先保证可用**：常见儿童故事主题有专门故事线；任意灵感会走通用想象线。需要更自由的文字时再开启 AI 增强。
+- **插画由百炼文生图生成**：不再是预设 SVG 拼图；旧 SVG 生成器保留在仓库中仅作历史代码。
+- **故事引擎优先保证可用**：常见儿童故事主题有专门故事线；任意灵感会走通用想象线。需要更自由的文字时再切换 DSH 模型或自定义接口。
 - **导出优先“拿得走”**：独立 HTML 和 PDF 都不依赖本应用；JSON 保留继续编辑的可能。
