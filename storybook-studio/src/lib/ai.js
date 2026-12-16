@@ -1,12 +1,9 @@
 import { ageProfile } from '../data/ages.js'
 import { isRemoteAIReady } from './storage.js'
 import { reinterpretScene } from './storyEngine.js'
+import { dshApiBase } from './bridge.js'
 
-const DSH_API_FALLBACK = 'http://127.0.0.1:47831'
-
-export function dshApiBase() {
-  return (typeof window !== 'undefined' && window.__SPROUT_DSH_API__) || DSH_API_FALLBACK
-}
+export { dshApiBase }
 
 export async function fetchDSHModels() {
   const controller = new AbortController()

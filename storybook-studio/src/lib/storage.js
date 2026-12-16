@@ -1,5 +1,6 @@
 import { DEMO_BOOK } from '../data/demo.js'
 import { normalizeBook } from './wizard.js'
+import { dshApiBase, hasHostBridge } from './bridge.js'
 
 const BOOKS_KEY = 'sprout-storybook.books.v1'
 const SETTINGS_KEY = 'sprout-storybook.ai.v1'
@@ -56,12 +57,17 @@ export function loadBooks() {
     }
     const parsed = JSON.parse(raw)
     if (!Array.isArray(parsed)) return [DEMO_BOOK]
-    return migrateDemoBook(
-      parsed.filter((book) => book && book.id && Array.isArray(book.pages)),
-    ).map((book) => normalizeBook(book))
+    return normalizeBooks(parsed)
   } catch {
     return [DEMO_BOOK]
   }
+}
+
+export function normalizeBooks(books) {
+  if (!Array.isArray(books)) return []
+  return migrateDemoBook(
+    books.filter((book) => book && book.id && Array.isArray(book.pages)),
+  ).map((book) => normalizeBook(book))
 }
 
 export function saveBooks(books) {
@@ -71,6 +77,52 @@ export function saveBooks(books) {
   } catch (error) {
     console.warn('保存绘本失败', error)
   }
+}
+
+export async function fetchHostBooks() {
+  if (!hasHostBridge()) {
+    return { ok: false, exists: false, books: [], error: '宿主桥不可用' }
+  }
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 2000)
+  try {
+    const response = await fetch(`${dshApiBase()}/api/library`, {
+      method: 'GET',
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok || !data.ok) {
+      throw new Error(data.error || `作品库接口返回 ${response.status}`)
+    }
+    return {
+      ok: true,
+      exists: Boolean(data.exists),
+      books: normalizeBooks(data.books),
+      error: null,
+    }
+  } catch (error) {
+    const message = error?.name === 'AbortError'
+      ? '读取作品库超时'
+      : error?.message || '无法读取作品库'
+    return { ok: false, exists: false, books: [], error: message }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+export async function saveHostBooks(books) {
+  if (!hasHostBridge()) throw new Error('宿主桥不可用')
+  const response = await fetch(`${dshApiBase()}/api/library`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ books }),
+  })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok || !data.ok) {
+    throw new Error(data.error || `保存作品库失败（${response.status}）`)
+  }
+  return data
 }
 
 export function loadAISettings() {
