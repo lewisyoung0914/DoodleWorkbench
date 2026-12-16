@@ -10,6 +10,7 @@ storybook-studio/node_modules/
 storybook-studio/dist/
 storybook-studio/.artifacts/
 storybook-studio/scripts/verify-*.mjs
+!storybook-studio/scripts/verify-host-storage.mjs
 storybook-studio/docs/screenshots/
 storybook-studio/.env
 storybook-studio/.env.*

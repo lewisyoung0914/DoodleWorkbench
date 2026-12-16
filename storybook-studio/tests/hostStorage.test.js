@@ -14,6 +14,10 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+function stubHost() {
+  vi.stubGlobal('window', { __SPROUT_DSH_API__: BASE, __SPROUT_HOST_LIBRARY__: true })
+}
+
 describe('host library client', () => {
   it('stays local when no host bridge is injected', async () => {
     const fetchMock = vi.fn()
@@ -24,8 +28,17 @@ describe('host library client', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('reads and normalizes books from the host', async () => {
+  it('only uses host storage when the host library marker is present', async () => {
     vi.stubGlobal('window', { __SPROUT_DSH_API__: BASE })
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(fetchHostBooks()).resolves.toMatchObject({ ok: false, books: [] })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('reads and normalizes books from the host', async () => {
+    stubHost()
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({
       ok: true,
       exists: true,
@@ -52,7 +65,7 @@ describe('host library client', () => {
   })
 
   it('reports host errors instead of throwing', async () => {
-    vi.stubGlobal('window', { __SPROUT_DSH_API__: BASE })
+    stubHost()
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
       jsonResponse({ ok: false, error: '作品库文件已损坏' }, 500),
     ))
@@ -65,7 +78,7 @@ describe('host library client', () => {
   })
 
   it('PUTs the whole library to the host', async () => {
-    vi.stubGlobal('window', { __SPROUT_DSH_API__: BASE })
+    stubHost()
     const fetchMock = vi.fn().mockResolvedValue(
       jsonResponse({ ok: true, count: 1, bytes: 10 }),
     )
@@ -80,7 +93,7 @@ describe('host library client', () => {
   })
 
   it('throws when the host rejects a save', async () => {
-    vi.stubGlobal('window', { __SPROUT_DSH_API__: BASE })
+    stubHost()
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
       jsonResponse({ ok: false, error: '作品库数据格式不正确' }, 400),
     ))

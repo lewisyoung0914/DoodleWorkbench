@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { generateStory } from './lib/storyEngine.js'
 import { enhanceStoryWithAI, fetchDSHModels } from './lib/ai.js'
 import {
   isRemoteAIReady,
+  fetchHostBooks,
   loadAISettings,
   loadBooks,
   saveAISettings,
   saveBooks,
+  saveHostBooks,
   uniqueTitle,
 } from './lib/storage.js'
 import { exportBookAsHTML, exportBookAsJSON, exportBookAsPDF } from './lib/exportBook.js'
@@ -91,6 +93,9 @@ function AppNav({ view, bookCount, onHome, onLibrary, onNew, onSettings, engineL
 
 export default function App() {
   const [books, setBooks] = useState(loadBooks)
+  const booksRef = useRef(books)
+  booksRef.current = books
+  const [backend, setBackend] = useState(null)
   const [view, setView] = useState('home')
   const [activeId, setActiveId] = useState(null)
   const [step, setStep] = useState(1)
@@ -138,10 +143,6 @@ export default function App() {
     : '小芽离线引擎'
 
   useEffect(() => {
-    saveBooks(books)
-  }, [books])
-
-  useEffect(() => {
     if (view === 'studio' && !activeBook) setView('home')
   }, [view, activeBook])
 
@@ -154,6 +155,48 @@ export default function App() {
   const showToast = useCallback((message, tone = 'success', duration = 3600) => {
     setToast(typeof message === 'string' ? { message, tone, duration } : { ...message, duration: message.duration || duration })
   }, [])
+
+  useEffect(() => {
+    let alive = true
+    fetchHostBooks().then(async (result) => {
+      if (!alive) return
+      if (!result.ok) {
+        setBackend('local')
+        return
+      }
+      if (result.exists) {
+        setBooks(result.books)
+        setBackend('host')
+        return
+      }
+      try {
+        await saveHostBooks(booksRef.current)
+        if (!alive) return
+        setBackend('host')
+      } catch (error) {
+        if (!alive) return
+        setBackend('local')
+        showToast(`迁移作品到磁盘失败，暂存浏览器：${error.message || '未知错误'}`, 'error', 5000)
+      }
+    })
+    return () => {
+      alive = false
+    }
+  }, [showToast])
+
+  useEffect(() => {
+    if (backend === null) return undefined
+    if (backend === 'local') {
+      saveBooks(books)
+      return undefined
+    }
+    const timer = setTimeout(() => {
+      saveHostBooks(books).catch((error) => {
+        showToast(`保存到磁盘失败：${error.message || '未知错误'}`, 'error', 5000)
+      })
+    }, 350)
+    return () => clearTimeout(timer)
+  }, [books, backend, showToast])
 
   function updateBook(bookId, patch) {
     setBooks((current) => current.map((book) => {
