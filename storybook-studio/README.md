@@ -12,7 +12,7 @@
 - **作品管理**：书架筛选、搜索、上架 / 下架、删除、继续编辑。
 - **导出**：PDF（浏览器打印）、独立 HTML 电子书、JSON 数据备份。
 - **AI 增强写作（可选）**：可直接使用 DSH 当前模型，也可接任何 OpenAI 兼容的 `/chat/completions` 接口；失败自动回退离线引擎。
-- **本地优先**：作品和图片存在当前浏览器；使用 AI 时故事文本/画面提示词会发往对应模型服务，密钥留在 DSH 或本机浏览器。
+- **本地优先**：在 DSH 里作品落盘到 `$DSH_HOME/storages/sprout-storybook/library.json`，直接 `pnpm dev` 时回退当前浏览器 localStorage；使用 AI 时故事文本/画面提示词会发往对应模型服务，密钥留在 DSH 或本机浏览器。
 
 ## 启动
 
@@ -50,9 +50,11 @@ AI 文生图由 DSH 插件读取 `BAILIAN_API_KEY` 后调用百炼，浏览器�
 
 ## 数据与导出
 
-- 作品保存在 `localStorage` 的 `sprout-storybook.books.v1`。
+- 通过 DSH 插件打开（面板或 `/sprout-storybook/`）：作品写到 Host 磁盘 `$DSH_HOME/storages/sprout-storybook/library.json`（`SPROUT_LIBRARY_DIR` 可覆盖目录）；首次打开会把浏览器已有的作品迁过去。
+- 直接 `pnpm dev`（4173）或没有 Host 桥时：作品保存在 `localStorage` 的 `sprout-storybook.books.v1`。
+- 磁盘读取/保存失败会提示并暂存浏览器，不会静默覆盖坏文件；AI 设置（含自定义接口 Key）仍只保存在 localStorage。
 - 首次打开会放一本完整示例书《小蜗牛去看日出》，封面和 8 页内页都带 AI 插画，可以删除。
-- 插画在浏览器里裁成 4:5，压缩为约 800×1000 的 JPEG 后存入 localStorage。
+- 插画在浏览器里裁成 4:5，压缩为约 800×1000 的 JPEG 后随书稿保存（DSH 下在磁盘 JSON，`pnpm dev` 下在 localStorage）。
 - 「导出 PDF」会打开打印窗口，在目标打印机里选择「另存为 PDF」。
 - 「电子书」导出为单个 HTML 文件，插画内联，双击即可阅读。
 - 「数据备份」导出 JSON，包含完整文字、分镜和画风信息。
@@ -64,6 +66,7 @@ pnpm test          # 故事引擎、场景解析、导出 HTML 等单元测试
 pnpm build         # 生产构建
 node scripts/build-dsh.mjs   # 重新生成 DSH 插件用的 app.html 和 client.js
 pnpm verify        # 桌面端/移动端端到端截图与流程验证（需先启动 pnpm dev）
+pnpm verify:storage  # 用模拟 Host 验证磁盘作品库（迁移/磁盘优先/空库/读取失败回退，需先启动 pnpm dev）
 ```
 
 浏览器验证脚本使用本机 Chrome（`C:\Program Files\Google\Chrome\Application\chrome.exe`）和 `playwright-core`，截图输出到 `.artifacts/`。
@@ -77,6 +80,7 @@ src/
   data/demo.js        示例绘本《小蜗牛去看日出》
   lib/storyEngine.js  离线故事引擎
   lib/ai.js           DSH 文字模型桥与自定义接口调用
+  lib/bridge.js       Host 桥地址与 host 存储标记
   lib/imageEngine.js  文生图请求、角色参考图、压缩
   lib/illustration.js 旧的确定性 SVG 生成器（已不用于成书）
   lib/exportBook.js   PDF / HTML / JSON 导出
@@ -89,5 +93,6 @@ scripts/              build-dsh 与 Playwright 端到端验证
 ## 设计取舍
 
 - **插画由百炼文生图生成**：不再是预设 SVG 拼图；旧 SVG 生成器保留在仓库中仅作历史代码。
+- **作品落盘而不是只留在浏览器**：DSH 下由插件 Host 写到 `DSH_HOME/storages/sprout-storybook/library.json`，文件可手动备份；没有 Host 的 `pnpm dev` 自动回退 localStorage。
 - **故事引擎优先保证可用**：常见儿童故事主题有专门故事线；任意灵感会走通用想象线。需要更自由的文字时再切换 DSH 模型或自定义接口。
 - **导出优先“拿得走”**：独立 HTML 和 PDF 都不依赖本应用；JSON 保留继续编辑的可能。

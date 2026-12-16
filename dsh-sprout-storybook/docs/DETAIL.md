@@ -20,8 +20,8 @@
 
 ## 数据与限制
 
-- 作品保存在浏览器 `localStorage`，图片压缩为约 800×1000 的 JPEG，不会上传到第三方存储。
+- 作品（含压缩为约 800×1000 JPEG 的图片）由 Host 写到 `$DSH_HOME/storages/sprout-storybook/library.json`；首次打开会把浏览器 `localStorage` 里已有的作品迁过去。直接 `pnpm dev` 时仍用 `localStorage`。
 - 调用 AI 时，故事文本和画面提示词会经本机 Host 桥发往 DSH 模型或百炼；百炼 Key 由 DSH 凭据提供，不进入浏览器。
 - 没有百炼 Key 时不会回退成假插画，而是明确提示。
 - 内嵌页保留自己的纸张与墨色视觉，不跟随 DSH 的明暗主题。
-- 主面板以同源 iframe 加载 `/sprout-storybook/`，不依赖单独的 Vite 进程；作品数据保存在该来源的 `localStorage` 中。
+- 主面板以同源 iframe 加载 `/sprout-storybook/`，不依赖单独的 Vite 进程；作品通过同源 `/sprout-storybook/api/library` 读写磁盘，不再依赖该来源的 `localStorage`（仅作为迁移来源和无 Host 时的回退）。

@@ -8,6 +8,7 @@
 - 本地 Host 桥：`http://127.0.0.1:47831`
   - `/api/models`、`/api/chat`：DSH 文字模型目录与调用
   - `/api/image/models`、`/api/image`：百炼 Qwen-Image / Wan 文生图
+  - `/api/library`（GET/PUT）：作品库落盘到 `$DSH_HOME/storages/sprout-storybook/library.json`
 
 ## 开发
 
@@ -21,7 +22,7 @@ node scripts/build-dsh.mjs
 脚本会生成：
 
 - `dsh-sprout-storybook/app.html`：可独立打开的单文件应用
-- `dsh-sprout-storybook/client.js`：内嵌同一份应用、注册侧栏与主面板
+- `dsh-sprout-storybook/client.js`：注册侧栏与主面板（用同源 iframe 加载 `/sprout-storybook/`）
 
 安装本目录为 DSH bundle 后，重启或等待 HMR 生效。
 
@@ -39,4 +40,5 @@ Host 通过 `ctx.credentials.resolve('BAILIAN_API_KEY')` 取百炼 Key，默认�
 - 内嵌页面使用独立视觉语言，不继承 DSH 的明暗主题。
 - PDF 导出依赖浏览器打印窗口；在 DSH 内嵌页中如被拦截，可从独立地址打开。
 - 角色一致性靠参考图 + 提示词尽力锁定，不是训练级 LoRA。
-- 图片压缩后保存在浏览器 localStorage；没有服务端图库。
+- 作品（含压缩后的图片）由 Host 写到 `$DSH_HOME/storages/sprout-storybook/library.json`，可用 `SPROUT_LIBRARY_DIR` 覆盖目录；首次打开会把浏览器 localStorage 里已有的作品迁过去。直接 `pnpm dev` 时仍用 localStorage。
+- 没有服务端图库、不做多设备同步；需要搬走作品时用「数据备份」导出 JSON。

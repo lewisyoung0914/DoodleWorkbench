@@ -27,6 +27,7 @@
 .
 ├─ storybook-studio/          # Web 创作台
 │  ├─ src/components/         # 首页、创作台、阅读器、设置
+│  ├─ src/lib/storage.js      # 作品库读写（Host 磁盘 / localStorage 回退）
 │  ├─ src/lib/imageEngine.js  # 文生图请求、角色参考图、压缩
 │  ├─ src/lib/ai.js           # DSH 文字模型桥
 │  ├─ scripts/build-dsh.mjs   # 生成 DSH 用的单文件 app.html + client.js
@@ -34,6 +35,7 @@
 └─ dsh-sprout-storybook/      # DSH 插件
    ├─ index.js                # 侧边栏 / 主面板 / Host 路由
    ├─ host/api.js             # 本地 47831 端口桥（CORS 限定来源）
+   ├─ host/library.js         # 作品库落盘（$DSH_HOME/storages/sprout-storybook）
    ├─ host/llm.js             # DSH 模型目录与文字调用
    ├─ host/images.js          # 百炼 Qwen-Image / Wan 文生图
    └─ app.html                # 由 build-dsh.mjs 生成，勿手改
@@ -48,6 +50,7 @@ pnpm dev
 ```
 
 打开 `http://127.0.0.1:4173/`。
+直接这样跑时没有 Host 桥，作品保存在浏览器 localStorage；放进 DSH（面板或 `/sprout-storybook/`）后改用磁盘作品库。
 
 构建与测试：
 
@@ -69,8 +72,16 @@ node scripts/build-dsh.mjs
 - `POST /api/chat`：用 DSH 当前模型扩写故事。
 - `GET /api/image/models`：可用的百炼图片模型。
 - `POST /api/image`：文生图，支持 `referenceImage` 锁定角色。
+- `GET /api/library`、`PUT /api/library`：读写磁盘作品库。
 
 浏览器端通过 `window.__SPROUT_DSH_API__` 找到这个桥；嵌入 DSH 时，第一次打开会自动选择 DSH 默认文字模型。
+
+### 作品存在哪
+
+- DSH 面板和独立地址 `/sprout-storybook/`：作品写到 `$DSH_HOME/storages/sprout-storybook/library.json`（也可用 `SPROUT_LIBRARY_DIR` 指定目录）。
+- 首次打开且磁盘上还没有 `library.json` 时，会把浏览器 localStorage 里已有的作品（含示例书）自动迁到磁盘。
+- 磁盘读取/保存失败会提示用户并暂存浏览器，不会静默覆盖坏文件。
+- 直接 `pnpm dev`（4173）或现有 E2E 脚本：仍用 localStorage。
 
 ### 图片生成需要什么
 
@@ -83,7 +94,7 @@ node scripts/build-dsh.mjs
   - 1 张封面；
   - 与故事页数相同的内页（6–12 张）。
 - **图片生成会按百炼的图片生成计费**。生成前请确认账号额度。
-- 图片在浏览器里裁成 4:5，压缩为约 800×1000 的 JPEG 后存入 localStorage；不会上传到第三方存储。
+- 图片在浏览器里裁成 4:5，压缩为约 800×1000 的 JPEG 后随书稿保存（DSH 下在磁盘作品库 JSON 里，`pnpm dev` 下在 localStorage）；不会上传到第三方存储。
 
 ## 设计原则
 
@@ -97,3 +108,4 @@ node scripts/build-dsh.mjs
 - 角色一致性是“参考图 + 提示词”的尽力锁定，不是训练级 LoRA；极端姿势或换装仍可能漂移。
 - 文生图需要联网和百炼额度；没有 Key 时页面会明确提示，不会回退成假插画。
 - 每本书的图片总数为「内页数 + 2」，通常需要 2–3 分钟，取决于页数与百炼队列。
+- 磁盘作品库只在本机这台电脑上，不做多设备同步；需要搬走时用「数据备份」导出 JSON。

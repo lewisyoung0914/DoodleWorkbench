@@ -24,8 +24,8 @@
 - **单页应用**：React + Vite，本地优先；构建为单文件 `app.html` 嵌进 DSH 侧边栏面板。
 - **故事引擎**：内置离线中文故事引擎，保证无网络也可用；可切换 DSH 当前文字模型（由 Host 桥转发）或自定义 OpenAI 兼容接口做增强，失败自动回退。
 - **插画**：通过 DSH 插件的本机 Host 桥调用百炼文生图（默认 `qwen-image-3.0-pro`，可选 `wan2.7-image`）。每本书先生成一张角色设定图，再把它作为参考图逐页生成，尽量锁定同一张脸和同一套衣服。生成结果在浏览器里裁成 4:5、压缩为约 800×1000 的 JPEG 后存入 localStorage。旧的确定性 SVG 生成器（`lib/illustration.js`）仍留在仓库中，但不再参与成书。
-- **Host 桥**：`dsh-sprout-storybook` 插件同时注册同源 `/sprout-storybook/api` 路由和本地 `127.0.0.1:47831` 端口，提供 DSH 模型目录、文字模型调用和百炼文生图；密钥只由 DSH 凭据服务读取。
-- **存储**：localStorage，自动保存；可导出 JSON 备份。
+- **Host 桥**：`dsh-sprout-storybook` 插件同时注册同源 `/sprout-storybook/api` 路由和本地 `127.0.0.1:47831` 端口，提供 DSH 模型目录、文字模型调用、百炼文生图和磁盘作品库；密钥只由 DSH 凭据服务读取。
+- **存储**：DSH 下由 Host 把作品库原子写到 `$DSH_HOME/storages/sprout-storybook/library.json`（`SPROUT_LIBRARY_DIR` 可覆盖目录），首次打开迁移 localStorage 旧作品；Host 不可用（`pnpm dev`）时回退 localStorage。AI 设置仍在 localStorage；可导出 JSON 备份。
 - **导出**：浏览器打印生成 PDF；独立 HTML 可直接分享；JSON 用于迁移。
 - **翻页**：turn.js 真实折页，支持鼠标/触摸拖拽翻页、键盘、全屏和浏览器朗读；桌面双页、手机单页。
 
