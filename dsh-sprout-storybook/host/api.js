@@ -2,6 +2,7 @@ import http from 'node:http'
 import { appendFileSync } from 'node:fs'
 import { callModel, llmCatalog } from './llm.js'
 import { generateImage, imageCapability } from './images.js'
+import { loadLibrary, saveLibrary } from './library.js'
 
 export const API_PORT = 47831
 
@@ -42,7 +43,7 @@ function setCors(req, res) {
   } else {
     res.setHeader('access-control-allow-origin', '*')
   }
-  res.setHeader('access-control-allow-methods', 'GET, POST, OPTIONS')
+  res.setHeader('access-control-allow-methods', 'GET, POST, PUT, OPTIONS')
   res.setHeader('access-control-allow-headers', 'content-type')
   res.setHeader('cache-control', 'no-store')
   return true
@@ -114,6 +115,31 @@ async function route(ctx, req, res, basePath = '') {
   const pathname = apiPath(req, basePath)
   if (pathname === '/api/health' && req.method === 'GET') {
     json(res, 200, { ok: true })
+    return
+  }
+  if (pathname === '/api/library' && req.method === 'GET') {
+    try {
+      json(res, 200, { ok: true, ...(await loadLibrary()) })
+    } catch (error) {
+      json(res, error?.status || 500, { ok: false, error: error?.message || '读取作品库失败' })
+    }
+    return
+  }
+  if (pathname === '/api/library' && req.method === 'PUT') {
+    try {
+      const raw = await readBody(req, 64 * 1024 * 1024)
+      let body
+      try {
+        body = JSON.parse(raw || '{}')
+      } catch {
+        json(res, 400, { ok: false, error: '请求不是有效的 JSON' })
+        return
+      }
+      const result = await saveLibrary(body?.books)
+      json(res, 200, { ok: true, ...result })
+    } catch (error) {
+      json(res, error?.status || 500, { ok: false, error: error?.message || '保存作品库失败' })
+    }
     return
   }
   if (pathname === '/api/models' && req.method === 'GET') {
