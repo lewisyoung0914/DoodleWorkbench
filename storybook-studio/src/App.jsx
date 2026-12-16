@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { generateStory } from './lib/storyEngine.js'
 import { enhanceStoryWithAI, fetchDSHModels } from './lib/ai.js'
+import { hasHostBridge } from './lib/bridge.js'
 import {
   isRemoteAIReady,
   fetchHostBooks,
@@ -161,6 +162,9 @@ export default function App() {
     fetchHostBooks().then(async (result) => {
       if (!alive) return
       if (!result.ok) {
+        if (hasHostBridge()) {
+          showToast(`读取磁盘作品库失败，已暂存浏览器：${result.error || '未知错误'}`, 'error', 5000)
+        }
         setBackend('local')
         return
       }

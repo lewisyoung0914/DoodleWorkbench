@@ -36,7 +36,7 @@ const page = await context.newPage()
 const pageErrors = []
 page.on('pageerror', (error) => pageErrors.push(error.message))
 
-const state = { books: null, frozen: false }
+const state = { books: null, frozen: false, mode: 'ok' }
 const puts = []
 let gets = 0
 
@@ -44,6 +44,14 @@ await page.route(API_PATTERN, async (route) => {
   const request = route.request()
   if (request.method() === 'GET') {
     gets += 1
+    if (state.mode === 'error') {
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ ok: false, error: '作品库文件已损坏' }),
+      })
+      return
+    }
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -120,6 +128,14 @@ try {
     .slice(putsBefore)
     .filter((body) => Array.isArray(body.books) && body.books.length > 0)
   assert.equal(nonEmptyPuts.length, 0, '空书库不应触发迁移')
+
+  // 4) 读取磁盘失败：应提示用户并回退 localStorage，不用本地书库覆盖磁盘。
+  state.mode = 'error'
+  const putsBeforeError = puts.length
+  await page.reload({ waitUntil: 'networkidle' })
+  await page.getByText('读取磁盘作品库失败').first().waitFor({ timeout: 5000 })
+  await page.waitForTimeout(700)
+  assert.equal(puts.slice(putsBeforeError).length, 0, '读取失败后不应写磁盘')
 
   result = { ok: true, gets, puts: puts.length, pageErrors }
 } catch (error) {
