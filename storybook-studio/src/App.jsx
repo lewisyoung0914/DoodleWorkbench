@@ -3,11 +3,15 @@ import { createPortal } from 'react-dom'
 import { generateStory } from './lib/storyEngine.js'
 import { enhanceStoryWithAI, fetchDSHModels } from './lib/ai.js'
 import { hasHostBridge } from './lib/bridge.js'
+import { mergeLibraries } from './lib/libraryMerge.js'
 import {
+  clearPendingBooks,
   isRemoteAIReady,
   fetchHostBooks,
   loadAISettings,
   loadBooks,
+  loadPendingBooks,
+  markPendingBooks,
   saveAISettings,
   saveBooks,
   saveHostBooks,
@@ -97,6 +101,20 @@ export default function App() {
   const booksRef = useRef(books)
   booksRef.current = books
   const [backend, setBackend] = useState(null)
+  const backendRef = useRef(backend)
+  backendRef.current = backend
+  const [bootError, setBootError] = useState('')
+  const [bootAttempt, setBootAttempt] = useState(0)
+  const [storageNotice, setStorageNotice] = useState('')
+  const revisionRef = useRef(null)
+  const baseBooksRef = useRef([])
+  const dirtySeqRef = useRef(0)
+  const savedSeqRef = useRef(0)
+  const savingRef = useRef(false)
+  const saveTimerRef = useRef(null)
+  const retryTimerRef = useRef(null)
+  const hostModeRef = useRef(false)
+  const flushHostRef = useRef(null)
   const [view, setView] = useState('home')
   const [activeId, setActiveId] = useState(null)
   const [step, setStep] = useState(1)
@@ -157,53 +175,232 @@ export default function App() {
     setToast(typeof message === 'string' ? { message, tone, duration } : { ...message, duration: message.duration || duration })
   }, [])
 
+  const scheduleRetry = useCallback(() => {
+    clearTimeout(retryTimerRef.current)
+    retryTimerRef.current = setTimeout(() => {
+      flushHostRef.current?.()
+    }, 5000)
+  }, [])
+
+  const mirrorLocally = useCallback(() => {
+    const mirrored = saveBooks(booksRef.current)
+    if (mirrored) markPendingBooks(revisionRef.current)
+    return mirrored
+  }, [])
+
+  const flushHost = useCallback(async () => {
+    if (savingRef.current || !hostModeRef.current) return
+    savingRef.current = true
+    try {
+      let conflictAttempts = 0
+      while (hostModeRef.current && dirtySeqRef.current !== savedSeqRef.current) {
+        const seq = dirtySeqRef.current
+        const snapshot = booksRef.current
+        try {
+          const result = await saveHostBooks(snapshot, revisionRef.current)
+          revisionRef.current = result?.revision ?? null
+          baseBooksRef.current = snapshot
+          savedSeqRef.current = seq
+          conflictAttempts = 0
+        } catch (error) {
+          if (error?.conflict && error.remote) {
+            conflictAttempts += 1
+            if (conflictAttempts > 5) {
+              const mirrored = mirrorLocally()
+              setStorageNotice(mirrored
+                ? '作品库被其他窗口频繁修改，已暂存浏览器，稍后自动重试'
+                : '作品库被其他窗口频繁修改，暂时未能保存')
+              scheduleRetry()
+              break
+            }
+            const remoteBooks = error.remote.books || []
+            const merged = mergeLibraries(baseBooksRef.current, booksRef.current, remoteBooks)
+            baseBooksRef.current = remoteBooks
+            revisionRef.current = error.remote.revision ?? null
+            booksRef.current = merged
+            dirtySeqRef.current += 1
+            setBooks(merged)
+            continue
+          }
+          const mirrored = mirrorLocally()
+          setStorageNotice(mirrored
+            ? '保存到磁盘失败，已暂存浏览器并会自动重试'
+            : '保存到磁盘失败，浏览器也未能暂存，请勿关闭窗口')
+          scheduleRetry()
+          break
+        }
+      }
+      if (hostModeRef.current && dirtySeqRef.current === savedSeqRef.current) {
+        clearTimeout(retryTimerRef.current)
+        clearPendingBooks()
+        setStorageNotice('')
+      }
+    } finally {
+      savingRef.current = false
+    }
+  }, [mirrorLocally, scheduleRetry])
+  flushHostRef.current = flushHost
+
   useEffect(() => {
     let alive = true
-    fetchHostBooks().then(async (result) => {
+    setBootError('')
+    setBackend(null)
+    async function boot() {
+      const result = await fetchHostBooks()
       if (!alive) return
       if (!result.ok) {
-        if (hasHostBridge()) {
-          showToast(`读取磁盘作品库失败，已暂存浏览器：${result.error || '未知错误'}`, 'error', 5000)
+        if (!hasHostBridge()) {
+          hostModeRef.current = false
+          savedSeqRef.current = dirtySeqRef.current
+          setBackend('local')
+          return
         }
-        setBackend('local')
+        setBootError(`读取磁盘作品库失败：${result.error || '未知错误'}`)
         return
       }
+
+      const pending = loadPendingBooks()
+      if (pending) {
+        let remote = result.exists
+          ? { exists: true, books: result.books, revision: result.revision }
+          : { exists: false, books: [], revision: null }
+        for (let attempt = 0; attempt < 4; attempt += 1) {
+          const merged = remote.exists
+            ? mergeLibraries(remote.books, pending.books, remote.books)
+            : pending.books
+          try {
+            const saved = await saveHostBooks(merged, remote.exists ? remote.revision : null)
+            if (!alive) return
+            revisionRef.current = saved?.revision ?? null
+            baseBooksRef.current = merged
+            booksRef.current = merged
+            setBooks(merged)
+            clearPendingBooks()
+            savedSeqRef.current = dirtySeqRef.current
+            hostModeRef.current = true
+            setStorageNotice('')
+            setBackend('host')
+            return
+          } catch (error) {
+            if (!alive) return
+            if (error?.conflict && error.remote) {
+              remote = {
+                exists: Boolean(error.remote.exists),
+                books: error.remote.books || [],
+                revision: error.remote.revision ?? null,
+              }
+              continue
+            }
+            setBootError(`恢复浏览器中未同步的作品失败：${error?.message || '未知错误'}`)
+            return
+          }
+        }
+        setBootError('作品库被其他窗口频繁修改，恢复未同步作品失败，请重试')
+        return
+      }
+
       if (result.exists) {
+        revisionRef.current = result.revision
+        baseBooksRef.current = result.books
+        booksRef.current = result.books
         setBooks(result.books)
+        savedSeqRef.current = dirtySeqRef.current
+        hostModeRef.current = true
         setBackend('host')
         return
       }
+
       try {
-        await saveHostBooks(booksRef.current)
+        const localBooks = booksRef.current
+        const saved = await saveHostBooks(localBooks, null)
         if (!alive) return
+        revisionRef.current = saved?.revision ?? null
+        baseBooksRef.current = localBooks
+        savedSeqRef.current = dirtySeqRef.current
+        hostModeRef.current = true
         setBackend('host')
       } catch (error) {
         if (!alive) return
-        setBackend('local')
-        showToast(`迁移作品到磁盘失败，暂存浏览器：${error.message || '未知错误'}`, 'error', 5000)
+        if (error?.conflict && error.remote) {
+          revisionRef.current = error.remote.revision ?? null
+          baseBooksRef.current = error.remote.books || []
+          booksRef.current = error.remote.books || []
+          setBooks(error.remote.books || [])
+          clearPendingBooks()
+          savedSeqRef.current = dirtySeqRef.current
+          hostModeRef.current = true
+          setBackend('host')
+          return
+        }
+        setBootError(`迁移作品到磁盘失败：${error?.message || '未知错误'}`)
       }
-    })
+    }
+    boot()
     return () => {
       alive = false
     }
-  }, [showToast])
+  }, [bootAttempt, showToast])
 
   useEffect(() => {
     if (backend === null) return undefined
+    if (dirtySeqRef.current === savedSeqRef.current) return undefined
     if (backend === 'local') {
-      saveBooks(books)
+      const seq = dirtySeqRef.current
+      const snapshot = booksRef.current
+      if (saveBooks(snapshot)) {
+        savedSeqRef.current = seq
+        if (hasHostBridge()) {
+          markPendingBooks(revisionRef.current)
+          setStorageNotice('暂存在浏览器，稍后会自动重试写入磁盘')
+        }
+      } else {
+        setStorageNotice('保存到浏览器失败，浏览器存储空间可能已满')
+      }
       return undefined
     }
-    const timer = setTimeout(() => {
-      saveHostBooks(books).catch((error) => {
-        showToast(`保存到磁盘失败：${error.message || '未知错误'}`, 'error', 5000)
-      })
-    }, 350)
-    return () => clearTimeout(timer)
-  }, [books, backend, showToast])
+    clearTimeout(saveTimerRef.current)
+    saveTimerRef.current = setTimeout(() => {
+      flushHost()
+    }, 300)
+    return () => clearTimeout(saveTimerRef.current)
+  }, [books, backend, flushHost])
+
+  useEffect(() => {
+    const flushOnHide = () => {
+      const currentBackend = backendRef.current
+      if (currentBackend === null) return
+      if (dirtySeqRef.current === savedSeqRef.current) return
+      if (currentBackend === 'host') {
+        const mirrored = saveBooks(booksRef.current)
+        if (mirrored) markPendingBooks(revisionRef.current)
+        flushHostRef.current?.()
+      } else {
+        saveBooks(booksRef.current)
+      }
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushOnHide()
+    }
+    window.addEventListener('pagehide', flushOnHide)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.removeEventListener('pagehide', flushOnHide)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [])
+
+  useEffect(() => () => {
+    clearTimeout(saveTimerRef.current)
+    clearTimeout(retryTimerRef.current)
+  }, [])
+
+  function mutateBooks(updater) {
+    dirtySeqRef.current += 1
+    setBooks((current) => (typeof updater === 'function' ? updater(current) : updater))
+  }
 
   function updateBook(bookId, patch) {
-    setBooks((current) => current.map((book) => {
+    mutateBooks((current) => current.map((book) => {
       if (book.id !== bookId) return book
       const next = typeof patch === 'function' ? patch(book) : { ...book, ...patch }
       return { ...next, updatedAt: new Date().toISOString() }
@@ -248,7 +445,7 @@ export default function App() {
     try {
       const { book, aiUsed } = await composeBook(input)
       await new Promise((resolve) => setTimeout(resolve, Math.max(0, 950 - (Date.now() - started))))
-      setBooks((current) => [book, ...current])
+      mutateBooks((current) => [book, ...current])
       setActiveId(book.id)
       setStep(2)
       setView('studio')
@@ -329,7 +526,7 @@ export default function App() {
   }
 
   function handleDelete(book) {
-    setBooks((current) => current.filter((item) => item.id !== book.id))
+    mutateBooks((current) => current.filter((item) => item.id !== book.id))
     if (activeId === book.id) {
       setActiveId(null)
       setView('home')
@@ -363,6 +560,35 @@ export default function App() {
       action: () => performRegenerate(confirm.book),
     }
   }, [confirm])
+
+  if (backend === null) {
+    return (
+      <div className="storage-gate" role="status">
+        <div className="storage-gate-card">
+          <span className="storage-gate-mark"><SproutMark size={44} /></span>
+          {bootError ? (
+            <>
+              <h1>作品库没有打开</h1>
+              <p>{bootError}</p>
+              <p className="storage-gate-note">磁盘上的作品没有被改动。修好问题后点“重试”。</p>
+              <button
+                type="button"
+                className="btn primary"
+                onClick={() => setBootAttempt((value) => value + 1)}
+              >
+                重试
+              </button>
+            </>
+          ) : (
+            <>
+              <h1>正在打开作品库…</h1>
+              <p>马上就好。</p>
+            </>
+          )}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="app-shell">
@@ -454,6 +680,9 @@ export default function App() {
       />
 
       <CreationOverlay active={creating} remote={remoteReady} />
+      {storageNotice ? (
+        <div className="storage-notice" role="alert">{storageNotice}</div>
+      ) : null}
       <Toast toast={toast} onClose={closeToast} />
     </div>
   )

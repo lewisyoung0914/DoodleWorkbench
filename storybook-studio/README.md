@@ -52,7 +52,7 @@ AI 文生图由 DSH 插件读取 `BAILIAN_API_KEY` 后调用百炼，浏览器�
 
 - 通过 DSH 插件打开（面板或 `/sprout-storybook/`）：作品写到 Host 磁盘 `$DSH_HOME/storages/sprout-storybook/library.json`（`SPROUT_LIBRARY_DIR` 可覆盖目录）；首次打开会把浏览器已有的作品迁过去。
 - 直接 `pnpm dev`（4173）或没有 Host 桥时：作品保存在 `localStorage` 的 `sprout-storybook.books.v1`。
-- 磁盘读取/保存失败会提示并暂存浏览器，不会静默覆盖坏文件；AI 设置（含自定义接口 Key）仍只保存在 localStorage。
+- 磁盘读取失败会明确报错并可重试，不改动磁盘文件；写盘失败会暂存浏览器、提示用户并自动重试（重开时自动补写到磁盘）。AI 设置（含自定义接口 Key）仍只保存在 localStorage。
 - 首次打开会放一本完整示例书《小蜗牛去看日出》，封面和 8 页内页都带 AI 插画，可以删除。
 - 插画在浏览器里裁成 4:5，压缩为约 800×1000 的 JPEG 后随书稿保存（DSH 下在磁盘 JSON，`pnpm dev` 下在 localStorage）。
 - 「导出 PDF」会打开打印窗口，在目标打印机里选择「另存为 PDF」。

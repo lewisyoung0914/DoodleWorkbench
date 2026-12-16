@@ -1623,3 +1623,42 @@
     max-width: calc(100vw - 20px);
   }
 }
+
+/* ---------- Storage gate / save notice ---------- */
+.storage-gate {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--bg);
+  color: var(--ink);
+}
+.storage-gate-card {
+  width: 100%;
+  max-width: 460px;
+  padding: 34px 30px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--paper);
+  text-align: center;
+  box-shadow: 0 18px 48px rgba(52, 76, 61, 0.12);
+}
+.storage-gate-mark { display: inline-flex; }
+.storage-gate-card h1 { margin: 14px 0 8px; font-size: 22px; }
+.storage-gate-card p { margin: 0 0 14px; color: var(--ink-soft); line-height: 1.7; }
+.storage-gate-note { font-size: 13px; color: var(--muted); }
+.storage-notice {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 3000;
+  max-width: min(92vw, 560px);
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: #7c3b2c;
+  color: #fff8ef;
+  font-size: 13px;
+  line-height: 1.5;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+}

@@ -5,6 +5,8 @@ import { dshApiBase, hasHostBridge } from './bridge.js'
 const BOOKS_KEY = 'sprout-storybook.books.v1'
 const SETTINGS_KEY = 'sprout-storybook.ai.v1'
 const SEEN_KEY = 'sprout-storybook.seen.v1'
+const PENDING_KEY = 'sprout-storybook.pending.v1'
+const HOST_READ_TIMEOUT_MS = 15000
 
 export const DEFAULT_AI_SETTINGS = {
   mode: 'local',
@@ -52,7 +54,11 @@ export function loadBooks() {
   try {
     const raw = window.localStorage.getItem(BOOKS_KEY)
     if (!raw) {
-      window.localStorage.setItem(BOOKS_KEY, JSON.stringify([DEMO_BOOK]))
+      if (!hasHostBridge()) {
+        try {
+          window.localStorage.setItem(BOOKS_KEY, JSON.stringify([DEMO_BOOK]))
+        } catch {}
+      }
       return [DEMO_BOOK]
     }
     const parsed = JSON.parse(raw)
@@ -71,11 +77,52 @@ export function normalizeBooks(books) {
 }
 
 export function saveBooks(books) {
-  if (!canStore()) return
+  if (!canStore()) return false
   try {
     window.localStorage.setItem(BOOKS_KEY, JSON.stringify(books))
+    return true
   } catch (error) {
     console.warn('保存绘本失败', error)
+    return false
+  }
+}
+
+/** 记录“浏览器里有一份还没成功写到磁盘的书稿”，下次打开时用于恢复。 */
+export function markPendingBooks(baseRevision) {
+  if (!canStore()) return false
+  try {
+    window.localStorage.setItem(PENDING_KEY, JSON.stringify({
+      baseRevision: typeof baseRevision === 'string' ? baseRevision : null,
+      savedAt: new Date().toISOString(),
+    }))
+    return true
+  } catch {
+    return false
+  }
+}
+
+export function clearPendingBooks() {
+  if (!canStore()) return
+  try {
+    window.localStorage.removeItem(PENDING_KEY)
+  } catch {}
+}
+
+export function loadPendingBooks() {
+  if (!canStore()) return null
+  try {
+    const raw = window.localStorage.getItem(PENDING_KEY)
+    if (!raw) return null
+    const meta = JSON.parse(raw)
+    const booksRaw = window.localStorage.getItem(BOOKS_KEY)
+    if (!booksRaw) return null
+    return {
+      baseRevision: typeof meta?.baseRevision === 'string' ? meta.baseRevision : null,
+      savedAt: meta?.savedAt || null,
+      books: normalizeBooks(JSON.parse(booksRaw)),
+    }
+  } catch {
+    return null
   }
 }
 
@@ -84,7 +131,7 @@ export async function fetchHostBooks() {
     return { ok: false, exists: false, books: [], error: '宿主桥不可用' }
   }
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 2000)
+  const timer = setTimeout(() => controller.abort(), HOST_READ_TIMEOUT_MS)
   try {
     const response = await fetch(`${dshApiBase()}/api/library`, {
       method: 'GET',
@@ -99,6 +146,7 @@ export async function fetchHostBooks() {
       ok: true,
       exists: Boolean(data.exists),
       books: normalizeBooks(data.books),
+      revision: typeof data.revision === 'string' ? data.revision : null,
       error: null,
     }
   } catch (error) {
@@ -111,16 +159,29 @@ export async function fetchHostBooks() {
   }
 }
 
-export async function saveHostBooks(books) {
+export async function saveHostBooks(books, baseRevision = null) {
   if (!hasHostBridge()) throw new Error('宿主桥不可用')
   const response = await fetch(`${dshApiBase()}/api/library`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ books }),
+    body: JSON.stringify({ books, baseRevision: baseRevision ?? null }),
   })
   const data = await response.json().catch(() => ({}))
+  if (response.status === 409 && data?.conflict) {
+    const error = new Error(data.error || '作品库已在别处更新')
+    error.status = 409
+    error.conflict = true
+    error.remote = {
+      exists: Boolean(data.exists),
+      books: normalizeBooks(data.books),
+      revision: typeof data.revision === 'string' ? data.revision : null,
+    }
+    throw error
+  }
   if (!response.ok || !data.ok) {
-    throw new Error(data.error || `保存作品库失败（${response.status}）`)
+    const error = new Error(data.error || `保存作品库失败（${response.status}）`)
+    error.status = response.status
+    throw error
   }
   return data
 }

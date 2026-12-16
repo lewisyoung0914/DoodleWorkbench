@@ -59,18 +59,31 @@ function readBody(req, limit = 120 * 1024) {
   return new Promise((resolve, reject) => {
     const chunks = []
     let size = 0
+    let tooLarge = false
     req.on('data', (chunk) => {
       size += chunk.length
+      if (tooLarge) return
       if (size > limit) {
-        reject(Object.assign(new Error('请求体过大'), { status: 413 }))
-        req.destroy()
+        tooLarge = true
+        chunks.length = 0
         return
       }
       chunks.push(chunk)
     })
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')))
+    req.on('end', () => {
+      if (tooLarge) {
+        reject(Object.assign(new Error('请求体过大'), { status: 413 }))
+        return
+      }
+      resolve(Buffer.concat(chunks).toString('utf8'))
+    })
     req.on('error', reject)
   })
+}
+
+function libraryBodyLimit() {
+  const custom = Number(process.env.SPROUT_LIBRARY_MAX_BYTES)
+  return Number.isFinite(custom) && custom > 0 ? custom : 64 * 1024 * 1024
 }
 
 // 诊断日志：面板在 WebView 里取不到模型时，先看这里有没有请求进来。
@@ -95,11 +108,11 @@ function apiPath(req, basePath) {
 }
 
 /** 供 DSH webServer 的同源挂载复用同一套接口实现（避免再吃跨端口/跨域的坑）。 */
-export function handleApi(ctx, req, res, basePath = '') {
-  return route(ctx, req, res, basePath)
+export function handleApi(ctx, req, res, basePath = '', options = {}) {
+  return route(ctx, req, res, basePath, options)
 }
 
-async function route(ctx, req, res, basePath = '') {
+async function route(ctx, req, res, basePath = '', options = {}) {
   debugLog(`REQ ${req.method} ${req.url} origin=${req.headers.origin || '-'} host=${req.headers.host || '-'} ua=${(req.headers['user-agent'] || '-').slice(0, 40)}`)
   if (!setCors(req, res)) {
     debugLog(`DENY origin=${req.headers.origin || '-'}`)
@@ -117,7 +130,12 @@ async function route(ctx, req, res, basePath = '') {
     json(res, 200, { ok: true })
     return
   }
-  if (pathname === '/api/library' && req.method === 'GET') {
+  const libraryEnabled = options.library !== false
+  if (libraryEnabled && pathname === '/api/library' && req.method === 'GET') {
+    if (req.headers.origin === 'null') {
+      json(res, 403, { ok: false, error: '不允许的来源' })
+      return
+    }
     try {
       json(res, 200, { ok: true, ...(await loadLibrary()) })
     } catch (error) {
@@ -125,9 +143,13 @@ async function route(ctx, req, res, basePath = '') {
     }
     return
   }
-  if (pathname === '/api/library' && req.method === 'PUT') {
+  if (libraryEnabled && pathname === '/api/library' && req.method === 'PUT') {
+    if (req.headers.origin === 'null') {
+      json(res, 403, { ok: false, error: '不允许的来源' })
+      return
+    }
     try {
-      const raw = await readBody(req, 64 * 1024 * 1024)
+      const raw = await readBody(req, libraryBodyLimit())
       let body
       try {
         body = JSON.parse(raw || '{}')
@@ -135,9 +157,25 @@ async function route(ctx, req, res, basePath = '') {
         json(res, 400, { ok: false, error: '请求不是有效的 JSON' })
         return
       }
-      const result = await saveLibrary(body?.books)
+      const baseRevision = body?.baseRevision
+      if (!('baseRevision' in (body || {})) || (baseRevision !== null && typeof baseRevision !== 'string')) {
+        json(res, 400, { ok: false, error: '缺少 baseRevision' })
+        return
+      }
+      const result = await saveLibrary(body?.books, { baseRevision })
       json(res, 200, { ok: true, ...result })
     } catch (error) {
+      if (error?.conflict && error.remote) {
+        json(res, 409, {
+          ok: false,
+          conflict: true,
+          error: error.message,
+          exists: error.remote.exists,
+          books: error.remote.books,
+          revision: error.remote.revision,
+        })
+        return
+      }
       json(res, error?.status || 500, { ok: false, error: error?.message || '保存作品库失败' })
     }
     return
@@ -198,7 +236,8 @@ async function route(ctx, req, res, basePath = '') {
 
 export function startApi(ctx) {
   const server = http.createServer((req, res) => {
-    route(ctx, req, res).catch((error) => {
+    // 独立端口只做 AI 桥，不暴露作品库：它没有 DSH 的同源鉴权。
+    route(ctx, req, res, '', { library: false }).catch((error) => {
       if (!res.headersSent) json(res, 500, { ok: false, error: error?.message || '服务器内部错误' })
       else res.end()
     })

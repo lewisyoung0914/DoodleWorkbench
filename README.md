@@ -80,7 +80,7 @@ node scripts/build-dsh.mjs
 
 - DSH 面板和独立地址 `/sprout-storybook/`：作品写到 `$DSH_HOME/storages/sprout-storybook/library.json`（也可用 `SPROUT_LIBRARY_DIR` 指定目录）。
 - 首次打开且磁盘上还没有 `library.json` 时，会把浏览器 localStorage 里已有的作品（含示例书）自动迁到磁盘。
-- 磁盘读取/保存失败会提示用户并暂存浏览器，不会静默覆盖坏文件。
+- 磁盘读取失败会明确报错并可重试，不会改动磁盘文件；写盘失败会把书稿暂存浏览器、提示用户并自动重试。
 - 直接 `pnpm dev`（4173）或现有 E2E 脚本：仍用 localStorage。
 
 ### 图片生成需要什么
