@@ -21,6 +21,33 @@
 
 > 首页的《小蜗牛去看日出》是完整的内置 demo：封面和 8 页内页都已经用 AI 画好，可以直接翻开、朗读和导出。
 
+## 海报 / 社交平台素材
+
+用于小红书和 X 产品介绍的四张海报（原图在 `marketing/posters/`，发布文案见 [`marketing/copy.md`](marketing/copy.md)，提示词与重生成脚本见 `marketing/posters.json`、`marketing/generate-posters.mjs`）。
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="marketing/posters/01-xiaohongshu-cover.png" alt="小红书封面：小芽绘本工坊 — 一句话，长成一本绘本" width="420"><br>
+      <sub>小红书封面 · Olly Moss 负空间 Mondo 风 · 1080×1440</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="marketing/posters/02-xiaohongshu-five-steps.png" alt="小红书内页：五步，长出一本书 — 灵感、故事、画风、分镜、成书" width="420"><br>
+      <sub>五步创作流程 · Saul Bass 几何风 · 1080×1440</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="marketing/posters/03-xiaohongshu-twelve-styles.png" alt="小红书内页：12 种画风，同一个主角" width="420"><br>
+      <sub>十二种画风样张 · 1080×1440</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="marketing/posters/04-x-launch-poster.png" alt="X 主图：一句话，变成一本真正的绘本" width="560"><br>
+      <sub>X 发布主图 · Kilian Eng 复古未来风 · 1600×900</sub>
+    </td>
+  </tr>
+</table>
+
 ## 目录
 
 ```text

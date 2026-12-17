@@ -5,6 +5,8 @@
 !/storybook-studio/**
 !/dsh-sprout-storybook/
 !/dsh-sprout-storybook/**
+!/marketing/
+!/marketing/**
 
 storybook-studio/node_modules/
 storybook-studio/dist/

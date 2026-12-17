@@ -1,0 +1,38 @@
+[
+  {
+    "id": "01-xiaohongshu-cover",
+    "title": "小红书封面 · 一句话，长成一本绘本",
+    "style": "Olly Moss / Mondo negative-space screen print",
+    "model": "qwen-image-3.0-pro",
+    "size": "1080x1440",
+    "prompt": "限量版 Mondo 丝网印刷海报，Olly Moss 风格的极简负空间设计，竖版 3:4 构图。只用深森林绿、暖奶油纸色、珊瑚橙、少量芥末黄四种颜色。画面下方三分之二是巨大的深森林绿儿童侧脸剪影；在头部轮廓内部的奶油色负空间里，用剪纸般的平面图形呈现一本翻开的绘本，书页中长出一株嫩芽，嫩芽的两片叶子向上托起一弯新月，书页同时形成小花园、远山和几颗细小星星。画面极简、安静、诗意、大片留白，平涂色块，半调网点，轻微套色错位，1970 年代复古儿童绘本海报质感。排版：顶部大标题中文「小芽绘本工坊」，复古奶油色衬线字，清晰准确；标题正下方小一号副标题「一句话，长成一本绘本」；底部一行很小的中文「小芽绘本工坊」，字距舒展。所有文字必须准确清晰无错字。不要照片写实，不要 3D 渲染，不要渐变，不要复杂人脸细节，不要水印，不要多余文字，不要英文。",
+    "negativePrompt": "photorealistic, 3D render, smooth digital gradient, complex facial features, busy clutter, extra text, gibberish letters, misspelled Chinese characters, watermark, signature, logo, frame border, horror"
+  },
+  {
+    "id": "02-xiaohongshu-five-steps",
+    "title": "小红书内页 · 五步，长出一本书",
+    "style": "Saul Bass / Mondo geometric screen print",
+    "model": "qwen-image-3.0-pro",
+    "size": "1080x1440",
+    "prompt": "Saul Bass 风格的 Mondo 丝网印刷海报，极简几何、剪纸图形、象征性视觉隐喻，竖版 3:4 构图。暖奶油色纸背景，主色为墨海军蓝、朱砂橙、芥末黄。画面中部横向排开五个粗壮几何图标，用一条细线和五个小圆点串联成一条创作流水线，每个图标下方有一个大号粗体中文标签和很小的编号：01 朱砂橙对话气泡里一颗星星，标签「灵感」；02 墨蓝与奶油色三角形打开成一本书，标签「故事」；03 扇形展开的三色色卡与一支画笔，标签「画风」；04 四格分镜框，标签「分镜」；05 一本合上的成品绘本，书顶长出小芽并向四周放出光芒，标签「成书」。顶部用厚重复古中文衬线大字标题「五步，长出一本书」，标题下方小一号副标题「一句话，变成一本真正的绘本」。底部一行很小的中文「小芽绘本工坊」，字距舒展。平涂色块、粗线条、大量负空间、半调网点、轻微套色错位，1960 年代复古平面设计。所有文字必须准确清晰无错字。不要照片写实，不要 3D，不要渐变，不要水印，不要多余文字，不要英文。",
+    "negativePrompt": "photorealistic, 3D render, smooth digital gradient, clutter, extra text, gibberish letters, misspelled Chinese characters, watermark, signature, logo, frame border, people"
+  },
+  {
+    "id": "03-xiaohongshu-twelve-styles",
+    "title": "小红书内页 · 12 种画风，同一个主角",
+    "style": "Mondo collectors' screen-print style sheet",
+    "model": "qwen-image-3.0-pro",
+    "size": "1080x1440",
+    "prompt": "Mondo 丝网印刷收藏版海报，竖版 3:4 构图，暖奶油色纸背景，limited edition screen print poster。顶部墨海军蓝粗体中文大标题「12 种画风，同一个主角」，下方小字副标题「AI 角色设定图，每页都是同一张脸」。画面中间是一个整齐的 4 列 × 3 行画风样张网格，细墨蓝线条分隔成十二张竖版小书封。十二张小书封上是同一个主角：圆脸、围珊瑚橙围巾的小孩，身边有一只青绿色小猫，姿势相同；十二格分别使用十二种画风：晨光水彩、蜡笔童画、剪纸剧场、柔光厚涂、黏土世界、星夜梦境、彩铅手记、纸片拼贴、水墨留白、青花瓷、年画、皮影戏。每张小书封的左上角都有一列清晰的竖排中文画风名，十二个名字必须逐字正确、一个都不能少：第一排从左到右依次是「晨光水彩」「蜡笔童画」「剪纸剧场」「柔光厚涂」；第二排依次是「黏土世界」「星夜梦境」「彩铅手记」「纸片拼贴」；第三排依次是「水墨留白」「青花瓷」「年画」「皮影戏」。画风名用深色毛笔或衬线字竖排写在每张书封左上角。每格色彩克制、各不相同，但整体统一在复古丝网印刷的暖色调里，平涂色块、半调网点、轻微套色错位。底部一行很小的中文「小芽绘本工坊」，字距舒展。所有文字必须准确清晰无错字。不要照片写实，不要 3D 渲染，不要渐变，不要水印，不要乱码，不要英文。",
+    "negativePrompt": "photorealistic, 3D render, smooth digital gradient, blurry, messy grid, different characters in each cell, extra text, gibberish letters, misspelled Chinese characters, watermark, signature, logo, frame border"
+  },
+  {
+    "id": "04-x-launch-poster",
+    "title": "X 发布图 · 一句话，变成一本真正的绘本",
+    "style": "Kilian Eng / Mondo retro-futurist screen print",
+    "model": "qwen-image-3.0-pro",
+    "size": "1600x900",
+    "prompt": "Kilian Eng 风格的 Mondo 丝网印刷海报，宽幅 16:9 横版，1970 年代复古未来主义科幻书封气质，为运行在 DeepSeek Harness 里的 AI 绘本工坊「小芽绘本工坊」设计。有限色板：深午夜青、暖奶油、珊瑚橙、浅薄荷绿、少量芥末黄。画面：深青色星空，细小几何星星和一弯新月。下方中央是一本巨大的、像等距视角发射台一样打开的精装绘本，书页展开成发光的立体绘本风景：一个围着珊瑚橙围巾的儿童剪影站在左页上，手里举着一株发光嫩芽；嫩芽向上长成一棵由精细技术线条构成的几何大树，树枝伸向月亮；书页上有蜿蜒小路、一栋小屋、远山，右页上有一只小蜗牛。画面左侧有一块像书脊一样竖立的高窄面板，面板上有五个小几何图标，暗示软件侧边栏。所有文字都是中文，必须清晰、准确、无错字：左上角留空、不要任何文字；右上角两行大号粗体奶油色复古标题「一句话，」「变成一本真正的绘本。」，标题下方一行小字「12 种画风 · AI 角色一致性 · 3D 翻页 · 导出 PDF / 电子书」，左下角小号品牌名「小芽绘本工坊」。精细技术线稿、平涂色块、半调网点、轻微套色错位、氛围纵深、干净构图。不要照片写实，不要 3D 渲染，不要光滑渐变，不要水印，不要多余文字，不要乱码英文。",
+    "negativePrompt": "photorealistic, 3D render, smooth digital gradient, cluttered, extra text, gibberish letters, misspelled words, watermark, signature, logo, frame border, horror"
+  }
+]
