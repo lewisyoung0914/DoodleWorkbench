@@ -40,4 +40,10 @@ describe('page count', () => {
     const book = generateStory({ idea: IDEA, age: '7-10', pageCount: 12 })
     expect(regenerateStoryFromBook(book, 5).pages).toHaveLength(12)
   })
+
+  it('keeps the chosen trim size when generating and regenerating', () => {
+    const book = generateStory({ idea: IDEA, age: '5-7', size: { preset: 'a4-landscape' } })
+    expect(book.size).toEqual({ preset: 'a4-landscape', widthMm: 297, heightMm: 210 })
+    expect(regenerateStoryFromBook(book, 5).size).toEqual(book.size)
+  })
 })

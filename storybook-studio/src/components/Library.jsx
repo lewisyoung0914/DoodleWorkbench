@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { formatRelativeDate } from '../lib/format.js'
+import { bookSizeStyle } from '../data/sizes.js'
 import { CoverVisual } from './BookVisuals.jsx'
 import { Icon } from './Icons.jsx'
 
@@ -92,7 +93,7 @@ export function Library({ books, onRead, onEdit, onStatusChange, onDelete, onExp
         <div className="shelf-grid">
           {visible.map((book, index) => (
             <article className={`shelf-card ${menuId === book.id ? 'menu-open' : ''}`} key={book.id} style={{ '--i': index }}>
-              <div className="shelf-cover-wrap">
+              <div className="shelf-cover-wrap" style={bookSizeStyle(book.size)}>
                 <button type="button" className="shelf-cover" onClick={() => onRead(book)} aria-label={`阅读《${book.title}》`}>
                   <CoverVisual book={book} compact />
                 </button>

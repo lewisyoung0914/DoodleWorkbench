@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { getStyle } from '../data/styles.js'
+import { normalizeBookSize } from '../data/sizes.js'
 import { Icon } from './Icons.jsx'
 
 function ArtPlaceholder({ cover = false, compact = false }) {
@@ -59,10 +60,16 @@ export function PageVisual({ book, page, index, total, language = 'zh', generati
   const showEnglish = hasEnglish && language !== 'zh'
   const showChinese = language !== 'en' || !hasEnglish
   const longText = [showChinese ? page.text : '', showEnglish ? page.textEn : ''].join(' ').length > 76
+  const bookSize = normalizeBookSize(book.size)
   return (
     <div
       className={`page-visual style-${book.styleId} ${longText ? 'long-text' : ''} ${showEnglish ? 'has-english' : ''} ${showEnglish && !showChinese ? 'english-only' : ''}`}
-      style={{ '--page-paper': style.paper, '--page-ink': style.ink, '--page-accent': style.accent }}
+      style={{
+        '--page-paper': style.paper,
+        '--page-ink': style.ink,
+        '--page-accent': style.accent,
+        '--page-aspect': `${bookSize.widthMm} / ${bookSize.heightMm}`,
+      }}
     >
       <div className="page-visual-art">
         {page.image ? (

@@ -20,6 +20,13 @@ describe('buildPageImagePrompt', () => {
     expect(prompt).not.toContain('月亮')
   })
 
+  it('writes the chosen book size into the image prompt', () => {
+    const landscape = { ...DEMO_BOOK, size: { preset: 'a4-landscape' } }
+    const square = { ...DEMO_BOOK, size: { preset: 'square' } }
+    expect(buildPageImagePrompt(landscape, DEMO_BOOK.pages[0])).toContain('横版')
+    expect(buildPageImagePrompt(square, DEMO_BOOK.pages[0])).toContain('方形一比一')
+  })
+
   it('falls back to short scene keywords when visual is missing', () => {
     const page = {
       id: 'p1',

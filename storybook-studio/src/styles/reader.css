@@ -143,7 +143,7 @@
 .reader-cover {
   position: relative;
   width: min(392px, 72vw);
-  aspect-ratio: 4 / 5;
+  aspect-ratio: var(--book-aspect, 4 / 5);
   border-radius: 4px 14px 14px 4px;
   overflow: hidden;
   background: var(--paper);
@@ -219,8 +219,8 @@
 
 .book-stage {
   position: relative;
-  width: min(1080px, 84vw, calc((100vh - 230px) * 1.6));
-  aspect-ratio: 8 / 5;
+  width: min(1080px, 84vw, calc((100vh - 230px) * var(--book-spread-ratio, 1.6)));
+  aspect-ratio: var(--book-spread-aspect, 8 / 5);
   perspective: 2400px;
   perspective-origin: 50% 45%;
   cursor: grab;
@@ -234,8 +234,8 @@
 
 .turn-book-stage {
   position: relative;
-  width: min(1080px, 84vw, calc((100vh - 230px) * 1.6));
-  aspect-ratio: 8 / 5;
+  width: min(1080px, 84vw, calc((100vh - 230px) * var(--book-spread-ratio, 1.6)));
+  aspect-ratio: var(--book-spread-aspect, 8 / 5);
   margin: 0 auto;
   background: var(--reader-paper);
   box-shadow: 0 28px 70px rgba(12, 22, 17, 0.32);
@@ -243,8 +243,8 @@
 }
 
 .turn-book-stage.single {
-  width: min(430px, 78vw, calc((100vh - 230px) * 0.8));
-  aspect-ratio: 4 / 5;
+  width: min(430px, 78vw, calc((100vh - 230px) * var(--book-ratio, 0.8)));
+  aspect-ratio: var(--book-aspect, 4 / 5);
 }
 
 .turn-book-stage .turn-page {
@@ -821,7 +821,7 @@
 
 .book-stage.mobile {
   width: min(78vw, 430px);
-  aspect-ratio: 4 / 5;
+  aspect-ratio: var(--book-aspect, 4 / 5);
 }
 
 .book-stage.mobile .book-pages {

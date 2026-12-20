@@ -1,5 +1,6 @@
 import { dshApiBase } from './ai.js'
 import { getStyle } from '../data/styles.js'
+import { describeImageCanvas, imagePixelsForSize } from '../data/sizes.js'
 import { KIND_LABELS } from '../data/wizard.js'
 import { getOption, getScene } from './wizard.js'
 import { ageProfile } from '../data/ages.js'
@@ -178,7 +179,7 @@ export function buildPageImagePrompt(book, page, { cover = false } = {}) {
     emotion.label,
     color.label,
     composition,
-    cover ? '封面，主角近景，环境围绕，满构图，画面铺满' : '单页，竖版四比五，满构图，画面铺满，不要白边',
+    cover ? `封面，${describeImageCanvas(book.size)}，主角近景，环境围绕，满构图，画面铺满` : `单页，${describeImageCanvas(book.size)}，满构图，画面铺满，不要白边`,
     '手绘笔触',
     '纸张纹理',
     '自然光',
@@ -190,7 +191,17 @@ export function buildPageImagePrompt(book, page, { cover = false } = {}) {
   ].filter(Boolean).join('，')
 }
 
-export async function generateAIImage({ prompt, model = IMAGE_MODEL, seed, referenceImage, signal, negativePrompt }) {
+export async function generateAIImage({
+  prompt,
+  model = IMAGE_MODEL,
+  seed,
+  referenceImage,
+  signal,
+  negativePrompt,
+  size = { width: 1024, height: 1280 },
+}) {
+  const width = Number(size?.width) || 1024
+  const height = Number(size?.height) || 1280
   const response = await fetch(`${dshApiBase()}/api/image`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -198,7 +209,7 @@ export async function generateAIImage({ prompt, model = IMAGE_MODEL, seed, refer
       prompt,
       negativePrompt: negativePrompt || NEGATIVE_PROMPT,
       model,
-      size: '1024x1280',
+      size: `${width}x${height}`,
       ...(referenceImage ? { referenceImage } : {}),
       ...(Number.isInteger(seed) ? { seed } : {}),
     }),
@@ -212,7 +223,7 @@ export async function generateAIImage({ prompt, model = IMAGE_MODEL, seed, refer
   return data
 }
 
-/** Crop to 4:5 and turn the PNG into a small JPEG that fits localStorage. */
+/** Crop to the book's aspect ratio and encode to a JPEG sized for the current book. */
 export function compressIllustration(dataUrl, { width = 800, height = 1000, quality = 0.82 } = {}) {
   return new Promise((resolve) => {
     const image = new Image()
@@ -267,19 +278,25 @@ export function buildCharacterSheetPrompt(book) {
     '无场景',
     '手绘笔触',
     '纸张纹理',
-    '竖版四比五',
+    describeImageCanvas(book.size),
   ].join('，')
 }
 
 export async function generateCharacterSheet(book, { model = IMAGE_MODEL, signal } = {}) {
   const prompt = buildCharacterSheetPrompt(book)
+  const pixels = imagePixelsForSize(book.size)
   const result = await generateAIImage({
     prompt,
     model,
     seed: Math.abs(Number(book.coverArtSeed || 7)) % 2147483647,
     signal,
+    size: pixels,
   })
-  const image = await compressIllustration(result.dataUrl)
+  const image = await compressIllustration(result.dataUrl, {
+    width: pixels.width,
+    height: pixels.height,
+    quality: 0.85,
+  })
   return { image, prompt, model, imageUrl: result.imageUrl }
 }
 
@@ -289,6 +306,7 @@ export async function generateOneIllustration(book, page, { cover = false, model
     ? `${basePrompt}随附的参考图只用来锁定主角的脸型、发型、服装和配色；请重新设计这一页的动作、场景和构图，不要复制参考图的背景。`
     : basePrompt
   const bubble = !cover && book.textMode === 'bubble'
+  const pixels = imagePixelsForSize(book.size)
   const result = await generateAIImage({
     prompt,
     model,
@@ -296,8 +314,13 @@ export async function generateOneIllustration(book, page, { cover = false, model
     referenceImage,
     seed: Math.abs(Number(cover ? book.coverArtSeed || 7 : page.artSeed || 1)) % 2147483647,
     signal,
+    size: pixels,
   })
-  const image = await compressIllustration(result.dataUrl)
+  const image = await compressIllustration(result.dataUrl, {
+    width: pixels.width,
+    height: pixels.height,
+    quality: 0.85,
+  })
   return { image, prompt, model, imageUrl: result.imageUrl }
 }
 

@@ -750,7 +750,7 @@ a {
 .page-visual {
   position: relative;
   width: 100%;
-  aspect-ratio: 4 / 5;
+  aspect-ratio: var(--page-aspect, 4 / 5);
   overflow: hidden;
   background: var(--page-paper);
   color: var(--page-ink);

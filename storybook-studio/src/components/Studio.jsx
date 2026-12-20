@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { STYLES, getStyle, recommendStyle } from '../data/styles.js'
 import { ageProfile, pickAgeStyle } from '../data/ages.js'
+import {
+  bookSizeStyle,
+  imagePixelsForSize,
+  normalizeBookSize,
+  sameAspect,
+  sizeLabel,
+} from '../data/sizes.js'
 import { hashString } from '../lib/storyEngine.js'
 import { reinterpretScene } from '../lib/storyEngine.js'
 import { formatDate } from '../lib/format.js'
@@ -11,6 +18,7 @@ import {
   generateOneIllustration,
 } from '../lib/imageEngine.js'
 import { CoverVisual, PageVisual, StylePreview } from './BookVisuals.jsx'
+import { BookSizePanel } from './BookSizePanel.jsx'
 import { ConfirmDialog, Modal } from './Modal.jsx'
 import { Icon } from './Icons.jsx'
 
@@ -294,6 +302,7 @@ function ArtPanel({
 }) {
   const missing = Math.max(0, total - done)
   const ready = capability?.ready === true
+  const pixels = imagePixelsForSize(book.size)
   return (
     <section className={`art-panel ${busy ? 'is-busy' : ''}`}>
       <div className="art-panel-copy">
@@ -301,6 +310,7 @@ function ArtPanel({
         <h3>让 AI 把这本书画出来</h3>
         <p>
           封面 + {book.pages.length} 页，共 {total} 张成品图；另用 1 张角色设定图锁定主角，每页按场景和画风单独绘制。
+          成品 {sizeLabel(book.size)} · 生成 {pixels.width} × {pixels.height}px（{pixels.dpi} dpi）。
         </p>
         <div className="art-panel-meta">
           <span className={`art-status ${done === total ? 'is-ready' : ''}`}>
@@ -355,7 +365,7 @@ function ArtPanel({
       ) : null}
       {error ? <p className="form-error">{error}</p> : null}
       <p className="art-panel-foot">
-        <Icon name="lock" size={12} /> 图片由 DSH Host 调用百炼 qwen-image / wan 生成，完成后压缩保存在本机。
+        <Icon name="lock" size={12} /> 图片由 DSH Host 调用百炼 qwen-image / wan 生成，完成后按成品尺寸保存在本机。
       </p>
     </section>
   )
@@ -372,6 +382,7 @@ function StoryboardStep({ book, onUpdate, onNext, onPrev, onOpenSettings, onToas
   const [capability, setCapability] = useState(null)
   const [artModel, setArtModel] = useState(book.artModel || IMAGE_MODEL)
   const [pageBusy, setPageBusy] = useState(null)
+  const [pendingSize, setPendingSize] = useState(null)
   const abortRef = useRef(null)
 
   useEffect(() => {
@@ -386,6 +397,57 @@ function StoryboardStep({ book, onUpdate, onNext, onPrev, onOpenSettings, onToas
 
   const artTotal = book.pages.length + 1
   const artDone = (book.coverImage ? 1 : 0) + book.pages.filter((page) => page.image).length
+
+  function applySize(nextSize, clearArt) {
+    const normalized = normalizeBookSize(nextSize)
+    if (!clearArt) {
+      onUpdate({ size: normalized })
+      return
+    }
+    onUpdate((current) => {
+      const pages = current.pages.map((page) => {
+        const { image, imagePrompt, imageModel, ...rest } = page
+        return rest
+      })
+      const {
+        coverImage,
+        coverPrompt,
+        coverModel,
+        artReference,
+        artReferencePrompt,
+        artGeneratedAt,
+        ...rest
+      } = current
+      return {
+        ...rest,
+        size: normalized,
+        pages,
+        artStatus: 'draft',
+        artError: '',
+      }
+    })
+  }
+
+  function handleSizeChange(nextSize) {
+    if (artBusy || pageBusy) return
+    const normalized = normalizeBookSize(nextSize)
+    if (sameAspect(book.size, normalized)) {
+      onUpdate({ size: normalized })
+      return
+    }
+    if (artDone === 0) {
+      applySize(normalized, true)
+      return
+    }
+    setPendingSize(normalized)
+  }
+
+  function confirmSizeChange() {
+    if (!pendingSize) return
+    applySize(pendingSize, true)
+    setPendingSize(null)
+    onToast?.('尺寸已更新，旧插画已清空，请按新尺寸重新画')
+  }
 
   async function paintAll() {
     if (artBusy) return
@@ -605,6 +667,12 @@ function StoryboardStep({ book, onUpdate, onNext, onPrev, onOpenSettings, onToas
         </button>
       </div>
 
+      <BookSizePanel
+        size={book.size}
+        disabled={artBusy || Boolean(pageBusy)}
+        onChange={handleSizeChange}
+      />
+
       <ArtPanel
         book={book}
         done={artDone}
@@ -632,7 +700,7 @@ function StoryboardStep({ book, onUpdate, onNext, onPrev, onOpenSettings, onToas
             onDragOver={(event) => event.preventDefault()}
             onDrop={() => drop(index)}
           >
-            <div className="board-art">
+            <div className="board-art" style={bookSizeStyle(book.size)}>
               <PageVisual book={book} page={page} index={index} total={book.pages.length} generating={pageBusy === page.id} />
               <span className="board-index">{String(index + 1).padStart(2, '0')}</span>
               <span className={`board-ai-badge ${page.image ? 'is-ready' : ''}`}>
@@ -757,6 +825,15 @@ function StoryboardStep({ book, onUpdate, onNext, onPrev, onOpenSettings, onToas
         confirmLabel="删掉这一页"
         onConfirm={deletePage}
       />
+
+      <ConfirmDialog
+        open={Boolean(pendingSize)}
+        onClose={() => setPendingSize(null)}
+        title="换尺寸会清空插画"
+        description={`新尺寸的比例和现在不同。更改后会清空现有的 ${artDone} 张插画（文字保留），需要按新尺寸重新画整本书。`}
+        confirmLabel="清空插画并换尺寸"
+        onConfirm={confirmSizeChange}
+      />
     </div>
   )
 }
@@ -786,7 +863,7 @@ function FinishStep({ book, onRead, onUpdate, onPrev, onExport, onStatusChange, 
       <div className="finish-layout">
         <div className="finish-cover-stage">
           <div className="finish-glow" />
-          <button type="button" className="finish-cover" onClick={onRead} aria-label={`翻开《${book.title}》`}>
+          <button type="button" className="finish-cover" style={bookSizeStyle(book.size)} onClick={onRead} aria-label={`翻开《${book.title}》`}>
             <CoverVisual book={book} showHint />
           </button>
           <span className="finish-cover-shadow" />
@@ -800,7 +877,7 @@ function FinishStep({ book, onRead, onUpdate, onPrev, onExport, onStatusChange, 
             <span className="eyebrow">{book.themeLabel} · {style.name}</span>
             <h3>{book.title}</h3>
             <p>{book.subtitle}</p>
-            <div className="finish-byline">{book.author ? `文 / ${book.author}` : '文 / 小芽绘本工坊'} · {book.age} 岁 · {formatDate(book.createdAt)}</div>
+            <div className="finish-byline">{book.author ? `文 / ${book.author}` : '文 / 小芽绘本工坊'} · {book.age} 岁 · {sizeLabel(book.size)} · {formatDate(book.createdAt)}</div>
           </div>
 
           <div className="finish-stats">
@@ -838,7 +915,7 @@ function FinishStep({ book, onRead, onUpdate, onPrev, onExport, onStatusChange, 
                 <span><strong>数据备份</strong><small>以后还能改</small></span>
               </button>
             </div>
-            <p className="export-note"><Icon name="heart" size={13} /> 导出 PDF 会打开打印窗口，在“目标打印机”里选择“另存为 PDF”。</p>
+            <p className="export-note"><Icon name="heart" size={13} /> 导出 PDF 会打开打印窗口，在“目标打印机”里选择“另存为 PDF”；页面尺寸 {sizeLabel(book.size)}。</p>
           </div>
         </div>
       </div>
@@ -950,7 +1027,7 @@ export function Studio({
       <div className="studio-body">
         <aside className="studio-rail">
           <button type="button" className="rail-book" onClick={onRead}>
-            <div className="rail-cover"><CoverVisual book={book} compact /></div>
+            <div className="rail-cover" style={bookSizeStyle(book.size)}><CoverVisual book={book} compact /></div>
             <div className="rail-book-meta">
               <strong>{book.title}</strong>
               <span>{book.pages.length} 页 · {style.name}</span>

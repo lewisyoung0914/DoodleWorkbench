@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { getStyle } from '../data/styles.js'
+import { bookAspectVars } from '../data/sizes.js'
 import { CoverVisual, PageVisual } from './BookVisuals.jsx'
 import { Icon } from './Icons.jsx'
 import TurnBook from './TurnBook.jsx'
@@ -467,7 +468,12 @@ export function BookViewer({ book, open, onClose, onEdit, onExport, onToast }) {
     <div
       className={`reader ${fullscreen ? 'is-fullscreen' : ''}`}
       ref={readerRef}
-      style={{ '--reader-paper': style.paper, '--reader-ink': style.ink, '--reader-accent': style.accent }}
+      style={{
+        '--reader-paper': style.paper,
+        '--reader-ink': style.ink,
+        '--reader-accent': style.accent,
+        ...bookAspectVars(book?.size),
+      }}
       role="dialog"
       aria-modal="true"
       aria-label={`${book.title} 绘本阅读`}

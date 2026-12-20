@@ -1,4 +1,5 @@
 import { getStyle } from '../data/styles.js'
+import { normalizeBookSize } from '../data/sizes.js'
 import {
   AGE_BANDS,
   CHARACTER_PRESETS,
@@ -243,6 +244,7 @@ export function normalizeBook(book) {
   return {
     ...book,
     age,
+    size: normalizeBookSize(book.size),
     textMode: book.textMode === 'bubble' ? 'bubble' : 'caption',
     heroName: book.heroName || character.name,
     character,

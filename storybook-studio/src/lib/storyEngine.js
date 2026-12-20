@@ -614,6 +614,7 @@ export function generateStory(input, options = {}) {
     idea: cleanedIdea,
     age,
     author: input?.childName?.trim() || '',
+    size: input?.size,
     theme: ctx.theme,
     themeLabel: themeCopy.label,
     styleId,
@@ -664,7 +665,7 @@ export function reinterpretScene(description, baseScene = {}) {
 
 export function regenerateStoryFromBook(book, variant = Date.now()) {
   return generateStory(
-    { idea: book.idea, age: book.age, childName: book.author, pageCount: book.pages?.length },
+    { idea: book.idea, age: book.age, childName: book.author, pageCount: book.pages?.length, size: book.size },
     { variant },
   )
 }

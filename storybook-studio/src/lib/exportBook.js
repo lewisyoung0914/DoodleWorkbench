@@ -1,4 +1,5 @@
 import { getStyle } from '../data/styles.js'
+import { normalizeBookSize } from '../data/sizes.js'
 
 export function escapeHtml(value) {
   return String(value ?? '')
@@ -28,6 +29,8 @@ function renderPage(page, index) {
 
 export function buildStandaloneHTML(book, options = {}) {
   const style = getStyle(book.styleId)
+  const bookSize = normalizeBookSize(book.size)
+  const pageRatio = `${bookSize.widthMm} / ${bookSize.heightMm}`
   const pages = book.pages || []
   const coverArt = book.coverImage
     ? `<img src="${book.coverImage}" alt="${escapeHtml(book.title)}">`
@@ -49,7 +52,7 @@ export function buildStandaloneHTML(book, options = {}) {
   html,body{margin:0;background:#e9e1d1;color:var(--ink);font-family:"Kaiti SC","STKaiti","KaiTi","Noto Serif SC",serif}
   body{padding:28px 18px 80px}
   .book{max-width:1160px;margin:0 auto}
-  .cover{position:relative;max-width:580px;margin:0 auto 34px;aspect-ratio:4/5;overflow:hidden;border-radius:4px 14px 14px 4px;box-shadow:0 26px 60px #3b332629,0 4px 0 #cbbfa9;background:var(--paper)}
+  .cover{position:relative;max-width:580px;margin:0 auto 34px;aspect-ratio:${pageRatio};overflow:hidden;border-radius:4px 14px 14px 4px;box-shadow:0 26px 60px #3b332629,0 4px 0 #cbbfa9;background:var(--paper)}
   .cover .art{position:absolute;inset:5% 5% 34%;overflow:hidden;border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);background:var(--paper)}
   .cover .art img{width:100%;height:100%;object-fit:cover;display:block}
   .cover-copy{position:absolute;left:0;right:0;bottom:0;height:34%;padding:22px 34px 38px;background:var(--paper);display:flex;flex-direction:column;justify-content:flex-start}
@@ -59,7 +62,7 @@ export function buildStandaloneHTML(book, options = {}) {
   .cover .credit{position:absolute;bottom:13px;left:34px;right:34px;font-family:system-ui,sans-serif;font-size:10px;letter-spacing:.08em;color:#7d705d;display:flex;justify-content:space-between}
   .spread{display:grid;grid-template-columns:1fr 1fr;background:var(--paper);border-radius:6px;overflow:hidden;margin:0 0 26px;box-shadow:0 18px 44px #3b33261f;position:relative}
   .spread:after{content:"";position:absolute;left:50%;top:0;bottom:0;width:26px;transform:translateX(-50%);background:linear-gradient(90deg,transparent,#3c302012,transparent);pointer-events:none}
-  .page{position:relative;aspect-ratio:4/5;overflow:hidden;background:var(--paper)}
+  .page{position:relative;aspect-ratio:${pageRatio};overflow:hidden;background:var(--paper)}
   .art{position:absolute;inset:0;background:var(--paper)}
   .art img{width:100%;height:100%;object-fit:cover;display:block}
   .art svg{width:100%;height:100%;display:block}
@@ -83,13 +86,14 @@ export function buildStandaloneHTML(book, options = {}) {
     .cover .credit{left:22px;right:22px}
   }
   @media print{
-    @page{size:148mm 185mm;margin:0}
+    @page{size:${bookSize.widthMm}mm ${bookSize.heightMm}mm;margin:0}
     body{background:#fff;padding:0}
     .book{max-width:none}
     .cover,.spread{max-width:none;margin:0;box-shadow:none;border-radius:0;break-after:page;page-break-after:always}
+    .cover{height:${bookSize.heightMm}mm;aspect-ratio:auto}
     .spread{display:block}
     .spread:after{display:none}
-    .page{aspect-ratio:auto;width:100%;height:185mm;break-after:page;page-break-after:always;box-shadow:none;margin:0}
+    .page{aspect-ratio:auto;width:100%;height:${bookSize.heightMm}mm;break-after:page;page-break-after:always;box-shadow:none;margin:0}
     .page-empty{display:none}
     .paper{padding:60px 22mm 18mm}
     .paper p{font-size:15pt;line-height:1.85}

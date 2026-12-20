@@ -39,4 +39,12 @@ describe('exportBook', () => {
     expect(html).toContain('@page')
     expect(html).toContain('window.print()')
   })
+
+  it('uses the chosen trim size for layout and the print page', () => {
+    const square = { ...book, size: { preset: 'square', widthMm: 210, heightMm: 210 } }
+    const html = buildStandaloneHTML(square, { autoPrint: true })
+    expect(html).toContain('@page{size:210mm 210mm;margin:0}')
+    expect(html).toContain('.page{position:relative;aspect-ratio:210 / 210;')
+    expect(html).toContain('height:210mm')
+  })
 })

@@ -4,6 +4,7 @@ import { generateStory } from './lib/storyEngine.js'
 import { enhanceStoryWithAI, fetchDSHModels } from './lib/ai.js'
 import { hasHostBridge } from './lib/bridge.js'
 import { mergeLibraries } from './lib/libraryMerge.js'
+import { normalizeBookSize } from './data/sizes.js'
 import {
   clearPendingBooks,
   isRemoteAIReady,
@@ -429,6 +430,7 @@ export default function App() {
         status: existing.status,
         createdAt: existing.createdAt,
         styleId: existing.styleId,
+        size: normalizeBookSize(existing.size),
         author: input.childName || existing.author,
         isDemo: false,
       }

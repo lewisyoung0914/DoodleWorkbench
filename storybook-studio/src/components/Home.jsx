@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { IDEA_EXAMPLES } from '../lib/storyEngine.js'
 import { ageProfile } from '../data/ages.js'
+import { bookSizeStyle } from '../data/sizes.js'
 import { CoverVisual } from './BookVisuals.jsx'
 import { Icon } from './Icons.jsx'
 
@@ -168,6 +169,7 @@ export function Home({ books, creating, engineLabel, onCreate, onRead, onOpenLib
                 type="button"
                 className={`stack-cover stack-${index + 1}`}
                 key={book.id}
+                style={bookSizeStyle(book.size)}
                 onClick={() => onRead(book)}
                 aria-label={`阅读《${book.title}》`}
               >
@@ -221,7 +223,7 @@ export function Home({ books, creating, engineLabel, onCreate, onRead, onOpenLib
           <div className="recent-grid">
             {recent.map((book) => (
               <button type="button" className="recent-card" key={book.id} onClick={() => onRead(book)}>
-                <div className="recent-cover"><CoverVisual book={book} compact /></div>
+                <div className="recent-cover" style={bookSizeStyle(book.size)}><CoverVisual book={book} compact /></div>
                 <span className="recent-meta">
                   <span className="recent-title">{book.title}</span>
                   <span className="recent-sub">{book.pages.length} 页 · {book.age} 岁</span>
